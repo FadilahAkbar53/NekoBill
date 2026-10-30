@@ -1,0 +1,440 @@
+import React, { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import { Network, Plus, MapPin, Server, Wifi, CheckCircle2, AlertCircle } from 'lucide-react';
+
+export const NetworkPage: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<'odp' | 'odc' | 'regions'>('odp');
+
+  // Modals state
+  const [showAddRegion, setShowAddRegion] = useState(false);
+  const [showAddOdc, setShowAddOdc] = useState(false);
+  const [showAddOdp, setShowAddOdp] = useState(false);
+
+  // Forms
+  const [regionForm, setRegionForm] = useState({ code: '', name: '', description: '' });
+  const [odcForm, setOdcForm] = useState({ regionId: '', code: '', name: '', description: '' });
+  const [odpForm, setOdpForm] = useState({ odcId: '', code: '', name: '', totalPorts: 8 });
+
+  // Queries
+  const { data: regions } = useQuery({
+    queryKey: ['regions'],
+    queryFn: async () => (await api.get('/network/regions')).data.data
+  });
+
+  const { data: odcs } = useQuery({
+    queryKey: ['odcs'],
+    queryFn: async () => (await api.get('/network/odcs')).data.data
+  });
+
+  const { data: odps, isLoading: loadingOdps } = useQuery({
+    queryKey: ['odps'],
+    queryFn: async () => (await api.get('/network/odps')).data.data
+  });
+
+  // Mutations
+  const createRegionMutation = useMutation({
+    mutationFn: async (data: any) => api.post('/network/regions', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['regions'] });
+      setShowAddRegion(false);
+      setRegionForm({ code: '', name: '', description: '' });
+    }
+  });
+
+  const createOdcMutation = useMutation({
+    mutationFn: async (data: any) => api.post('/network/odcs', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['odcs'] });
+      setShowAddOdc(false);
+      setOdcForm({ regionId: '', code: '', name: '', description: '' });
+    }
+  });
+
+  const createOdpMutation = useMutation({
+    mutationFn: async (data: any) => api.post('/network/odps', data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['odps'] });
+      setShowAddOdp(false);
+      setOdpForm({ odcId: '', code: '', name: '', totalPorts: 8 });
+    }
+  });
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <Network className="h-5 w-5 text-sky-600" />
+            <span>Manajemen Jaringan FTTH (ODC & ODP)</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Hierarki distribusi serat optik: Wilayah Layanan → ODC → ODP → Port Pelanggan.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setShowAddRegion(true)}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Tambah Wilayah</span>
+          </button>
+          <button
+            onClick={() => setShowAddOdc(true)}
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Tambah ODC</span>
+          </button>
+          <button
+            onClick={() => setShowAddOdp(true)}
+            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Tambah ODP Baru</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex border-b border-slate-200 gap-6 text-xs font-semibold text-slate-500">
+        <button
+          onClick={() => setActiveTab('odp')}
+          className={`pb-3 border-b-2 flex items-center gap-2 ${
+            activeTab === 'odp' ? 'border-sky-600 text-sky-700 font-bold' : 'border-transparent hover:text-slate-800'
+          }`}
+        >
+          <Wifi className="h-4 w-4" />
+          <span>Titik Distribusi ODP ({odps?.length || 0})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('odc')}
+          className={`pb-3 border-b-2 flex items-center gap-2 ${
+            activeTab === 'odc' ? 'border-sky-600 text-sky-700 font-bold' : 'border-transparent hover:text-slate-800'
+          }`}
+        >
+          <Server className="h-4 w-4" />
+          <span>Kabinet ODC ({odcs?.length || 0})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab('regions')}
+          className={`pb-3 border-b-2 flex items-center gap-2 ${
+            activeTab === 'regions' ? 'border-sky-600 text-sky-700 font-bold' : 'border-transparent hover:text-slate-800'
+          }`}
+        >
+          <MapPin className="h-4 w-4" />
+          <span>Wilayah Layanan ({regions?.length || 0})</span>
+        </button>
+      </div>
+
+      {/* Tab Content: ODP */}
+      {activeTab === 'odp' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {loadingOdps ? (
+            <div className="col-span-full py-12 text-center text-xs text-slate-400">Memuat ODP...</div>
+          ) : odps && odps.length > 0 ? (
+            odps.map((odp: any) => (
+              <div key={odp.id} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-3">
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-mono text-xs font-bold text-sky-700 block">{odp.code}</span>
+                    <h4 className="font-semibold text-slate-800 text-sm mt-0.5">{odp.name}</h4>
+                    <span className="text-[11px] text-slate-400">
+                      ODC: {odp.odc?.name} ({odp.odc?.region?.name})
+                    </span>
+                  </div>
+                  {odp.isFull ? (
+                    <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">
+                      PENUH
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">
+                      TERSEDIA
+                    </span>
+                  )}
+                </div>
+
+                <div className="space-y-1.5 pt-2 border-t border-slate-100">
+                  <div className="flex justify-between text-xs text-slate-600">
+                    <span>Kapasitas Port:</span>
+                    <span className="font-semibold text-slate-800">
+                      {odp.usedPorts} / {odp.totalPorts} Terpakai ({odp.availablePorts} Sisa)
+                    </span>
+                  </div>
+                  <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                    <div
+                      className={`h-2 rounded-full ${
+                        odp.isFull ? 'bg-rose-500' : odp.usedPorts > 0 ? 'bg-sky-500' : 'bg-slate-300'
+                      }`}
+                      style={{ width: `${(odp.usedPorts / odp.totalPorts) * 100}%` }}
+                    />
+                  </div>
+                </div>
+
+                {/* Ports visual dots */}
+                <div className="grid grid-cols-8 gap-1.5 pt-1">
+                  {odp.ports?.map((p: any) => (
+                    <div
+                      key={p.id}
+                      title={`Port ${p.portNumber}: ${p.isUsed ? 'Terpakai' : 'Kosong'}`}
+                      className={`h-6 rounded flex items-center justify-center text-[10px] font-mono font-bold ${
+                        p.isUsed ? 'bg-slate-800 text-white' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                      }`}
+                    >
+                      {p.portNumber}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <div className="col-span-full py-12 text-center text-xs text-slate-400">
+              Belum ada titik ODP yang didaftarkan.
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Tab Content: ODC */}
+      {activeTab === 'odc' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {odcs?.map((odc: any) => (
+            <div key={odc.id} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-2">
+              <span className="font-mono text-xs font-bold text-sky-700 block">{odc.code}</span>
+              <h4 className="font-semibold text-slate-800 text-sm">{odc.name}</h4>
+              <p className="text-xs text-slate-500">Wilayah: {odc.region?.name}</p>
+              <div className="pt-2 text-xs font-semibold text-slate-700 flex items-center gap-1">
+                <Wifi className="h-3.5 w-3.5 text-sky-600" />
+                <span>{odc._count?.odps || 0} Titik ODP terhubung</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Tab Content: Regions */}
+      {activeTab === 'regions' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {regions?.map((reg: any) => (
+            <div key={reg.id} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-2">
+              <span className="font-mono text-xs font-bold text-sky-700 block">{reg.code}</span>
+              <h4 className="font-semibold text-slate-800 text-sm">{reg.name}</h4>
+              <p className="text-xs text-slate-500">{reg.description || 'Tidak ada keterangan tambahan'}</p>
+              <div className="pt-2 text-xs font-semibold text-slate-700 flex items-center gap-1">
+                <Server className="h-3.5 w-3.5 text-indigo-600" />
+                <span>{reg._count?.odcs || 0} ODC di wilayah ini</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal Add ODP */}
+      {showAddOdp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <h3 className="font-bold text-slate-800 text-base">Tambah Titik ODP Baru</h3>
+              <button onClick={() => setShowAddOdp(false)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createOdpMutation.mutate({ ...odpForm, totalPorts: Number(odpForm.totalPorts) });
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Pilih ODC Induk</label>
+                <select
+                  required
+                  value={odpForm.odcId}
+                  onChange={(e) => setOdpForm({ ...odpForm, odcId: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  <option value="">-- Pilih ODC --</option>
+                  {odcs?.map((odc: any) => (
+                    <option key={odc.id} value={odc.id}>{odc.name} ({odc.code})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Kode ODP (Unik)</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="misal: ODP-DAGO-01/02"
+                  value={odpForm.code}
+                  onChange={(e) => setOdpForm({ ...odpForm, code: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama / Lokasi Titik ODP</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="misal: ODP Tiang Depan Indomaret Dago"
+                  value={odpForm.name}
+                  onChange={(e) => setOdpForm({ ...odpForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Jumlah Port</label>
+                <select
+                  value={odpForm.totalPorts}
+                  onChange={(e) => setOdpForm({ ...odpForm, totalPorts: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  <option value={8}>8 Port</option>
+                  <option value={16}>16 Port</option>
+                  <option value={24}>24 Port</option>
+                </select>
+                <span className="text-[11px] text-slate-400 mt-1 block">
+                  Sistem akan membuat port 1 sampai {odpForm.totalPorts} secara otomatis.
+                </span>
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddOdp(false)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={createOdpMutation.isPending}
+                  className="px-4 py-2 bg-sky-600 text-white rounded-xl font-semibold"
+                >
+                  {createOdpMutation.isPending ? 'Menyimpan...' : 'Simpan ODP'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Add Region */}
+      {showAddRegion && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <h3 className="font-bold text-slate-800 text-base">Tambah Wilayah Layanan</h3>
+              <button onClick={() => setShowAddRegion(false)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createRegionMutation.mutate(regionForm);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Kode Wilayah</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="misal: BDG-SELATAN"
+                  value={regionForm.code}
+                  onChange={(e) => setRegionForm({ ...regionForm, code: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama Wilayah</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="misal: Bandung Selatan (Dayeuhkolot)"
+                  value={regionForm.name}
+                  onChange={(e) => setRegionForm({ ...regionForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Keterangan</label>
+                <input
+                  type="text"
+                  placeholder="Opsional"
+                  value={regionForm.description}
+                  onChange={(e) => setRegionForm({ ...regionForm, description: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button type="button" onClick={() => setShowAddRegion(false)} className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl">Batal</button>
+                <button type="submit" className="px-4 py-2 bg-sky-600 text-white rounded-xl font-semibold">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Add ODC */}
+      {showAddOdc && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <h3 className="font-bold text-slate-800 text-base">Tambah Kabinet ODC</h3>
+              <button onClick={() => setShowAddOdc(false)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                createOdcMutation.mutate(odcForm);
+              }}
+              className="space-y-3 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Wilayah Layanan</label>
+                <select
+                  required
+                  value={odcForm.regionId}
+                  onChange={(e) => setOdcForm({ ...odcForm, regionId: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  <option value="">-- Pilih Wilayah --</option>
+                  {regions?.map((r: any) => (
+                    <option key={r.id} value={r.id}>{r.name} ({r.code})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Kode ODC</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="misal: ODC-DAGO-02"
+                  value={odcForm.code}
+                  onChange={(e) => setOdcForm({ ...odcForm, code: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama ODC</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="misal: ODC Dago Atas"
+                  value={odcForm.name}
+                  onChange={(e) => setOdcForm({ ...odcForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button type="button" onClick={() => setShowAddOdc(false)} className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl">Batal</button>
+                <button type="submit" className="px-4 py-2 bg-sky-600 text-white rounded-xl font-semibold">Simpan</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

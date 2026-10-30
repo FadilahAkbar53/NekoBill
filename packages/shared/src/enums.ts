@@ -1,0 +1,88 @@
+export enum SaasPlanTier {
+  STARTER = 'STARTER',
+  BUSINESS = 'BUSINESS',
+  PRO = 'PRO'
+}
+
+export enum TenantStatus {
+  TRIAL = 'TRIAL',
+  ACTIVE = 'ACTIVE',
+  GRACE_PERIOD = 'GRACE_PERIOD',
+  READ_ONLY = 'READ_ONLY',
+  SUSPENDED = 'SUSPENDED'
+}
+
+export enum UserRoleType {
+  SUPER_ADMIN = 'SUPER_ADMIN',
+  OWNER = 'OWNER',
+  STAFF = 'STAFF'
+}
+
+export enum StaffSubRole {
+  BILLING_ADMIN = 'BILLING_ADMIN',
+  TECHNICIAN = 'TECHNICIAN',
+  CUSTOMER_SERVICE = 'CUSTOMER_SERVICE'
+}
+
+export enum CustomerStatus {
+  PROSPECT = 'PROSPECT',
+  SURVEY_PENDING = 'SURVEY_PENDING',
+  SCHEDULED = 'SCHEDULED',
+  ACTIVE = 'ACTIVE',
+  ISOLATED = 'ISOLATED',
+  TERMINATED = 'TERMINATED',
+  REJECTED = 'REJECTED'
+}
+
+export enum ServiceType {
+  HOME = 'HOME',
+  BUSINESS = 'BUSINESS',
+  OFFICE = 'OFFICE',
+  OTHER = 'OTHER'
+}
+
+export enum DeviceOwnership {
+  ISP_OWNED = 'ISP_OWNED',
+  CUSTOMER_OWNED = 'CUSTOMER_OWNED'
+}
+
+export enum BillingCycleMode {
+  FIXED_DATE = 'FIXED_DATE',
+  ANNIVERSARY = 'ANNIVERSARY'
+}
+
+export enum InvoiceStatus {
+  DRAFT = 'DRAFT',
+  ISSUED = 'ISSUED',
+  PARTIALLY_PAID = 'PARTIALLY_PAID',
+  PAID = 'PAID',
+  OVERDUE = 'OVERDUE',
+  VOID = 'VOID'
+}
+
+export enum PaymentStatus {
+  PENDING_VERIFICATION = 'PENDING_VERIFICATION',
+  CONFIRMED = 'CONFIRMED',
+  REJECTED = 'REJECTED',
+  VOID = 'VOID'
+}
+
+export enum PaymentMethodType {
+  BANK_TRANSFER = 'BANK_TRANSFER',
+  EWALLET = 'EWALLET',
+  QRIS_STATIC = 'QRIS_STATIC',
+  CASH = 'CASH',
+  PAYMENT_GATEWAY = 'PAYMENT_GATEWAY'
+}
+
+export enum AuditAction {
+  CREATE = 'CREATE',
+  UPDATE = 'UPDATE',
+  DELETE = 'DELETE',
+  VOID = 'VOID',
+  ISOLATE = 'ISOLATE',
+  REACTIVATE = 'REACTIVATE',
+  IMPERSONATE = 'IMPERSONATE',
+  STATUS_CHANGE = 'STATUS_CHANGE',
+  LOGIN = 'LOGIN'
+}

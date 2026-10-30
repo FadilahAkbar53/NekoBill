@@ -1,0 +1,381 @@
+import { prisma } from '../../lib/prisma.js';
+import { encryptSensitive, maskNik, decryptSensitive } from '../../lib/crypto.js';
+import { customerRegisterSchema, CustomerStatus, AuditAction } from '@isp/shared';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+
+export class CustomerService {
+  /**
+   * Check for duplicate warnings before or during registration
+   */
+  async checkDuplicates(
+    tenantId: string,
+    params: { phone: string; email?: string | null; nik?: string | null; address?: string | null }
+  ) {
+    const warnings: string[] = [];
+
+    const existingPhone = await prisma.customer.findFirst({
+      where: { tenantId, phone: params.phone.trim() }
+    });
+    if (existingPhone) {
+      warnings.push(`Nomor telepon ${params.phone} sudah terdaftar atas nama ${existingPhone.fullName} (${existingPhone.customerNumber})`);
+    }
+
+    if (params.email && params.email.trim()) {
+      const existingEmail = await prisma.customer.findFirst({
+        where: { tenantId, email: params.email.trim() }
+      });
+      if (existingEmail) {
+        warnings.push(`Email ${params.email} sudah terdaftar atas nama ${existingEmail.fullName} (${existingEmail.customerNumber})`);
+      }
+    }
+
+    return warnings;
+  }
+
+  /**
+   * Digital Customer Registration by ISP Staff
+   */
+  async registerCustomer(tenantId: string, input: z.infer<typeof customerRegisterSchema>, creatorStaffId?: string) {
+    // 1. Check Tenant active customer limit against SaaS plan
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      include: {
+        _count: {
+          select: {
+            customers: { where: { status: CustomerStatus.ACTIVE } }
+          }
+        }
+      }
+    });
+
+    if (!tenant) throw new Error('Tenant tidak ditemukan');
+    if (tenant._count.customers >= tenant.maxCustomers) {
+      throw new Error(`Batas kuota pelanggan aktif untuk paket SaaS Anda (${tenant.maxCustomers}) telah tercapai. Silakan upgrade paket.`);
+    }
+
+    // 2. Fetch service package
+    const servicePkg = await prisma.servicePackage.findUnique({
+      where: { id: input.packageId, tenantId }
+    });
+    if (!servicePkg) throw new Error('Paket layanan tidak ditemukan');
+
+    // 3. Generate sequential Customer Number: CUST-YYYYMM-XXXX
+    const now = new Date();
+    const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const totalCustomersThisMonth = await prisma.customer.count({
+      where: {
+        tenantId,
+        customerNumber: { startsWith: `CUST-${yearMonth}-` }
+      }
+    });
+    const seq = String(totalCustomersThisMonth + 1).padStart(4, '0');
+    const customerNumber = `CUST-${yearMonth}-${seq}`;
+
+    // 4. Encrypt sensitive NIK
+    const nikEncrypted = input.nik ? encryptSensitive(input.nik) : null;
+
+    // 5. Default portal password: last 6 digits of phone number
+    const defaultPassword = input.phone.slice(-6);
+    const passwordHash = await bcrypt.hash(defaultPassword, 10);
+
+    // 6. Execute atomic transaction
+    return prisma.$transaction(async (tx) => {
+      // Create Customer
+      const customer = await tx.customer.create({
+        data: {
+          tenantId,
+          customerNumber,
+          fullName: input.fullName.trim(),
+          nikEncrypted,
+          email: input.email ? input.email.trim() : null,
+          phone: input.phone.trim(),
+          altPhone: input.altPhone ? input.altPhone.trim() : null,
+          ktpAddress: input.ktpAddress || input.installationAddress,
+          installationAddress: input.installationAddress.trim(),
+          rtRw: input.rtRw,
+          village: input.village.trim(),
+          district: input.district.trim(),
+          regency: input.regency.trim(),
+          province: input.province.trim(),
+          latitude: input.latitude,
+          longitude: input.longitude,
+          status: CustomerStatus.SURVEY_PENDING,
+          passwordHash,
+          firstLogin: true,
+          notes: input.notes
+        }
+      });
+
+      // Create CustomerService
+      const customerService = await tx.customerService.create({
+        data: {
+          tenantId,
+          customerId: customer.id,
+          packageId: servicePkg.id,
+          serviceType: input.serviceType,
+          customMonthlyFee: input.customMonthlyFee || servicePkg.monthlyFee,
+          status: CustomerStatus.SURVEY_PENDING,
+          odpPortId: input.odpPortId || null
+        }
+      });
+
+      // If ODP port selected, mark as used and assign
+      if (input.odpPortId) {
+        await tx.odpPort.update({
+          where: { id: input.odpPortId },
+          data: {
+            isUsed: true,
+            customerServiceId: customerService.id
+          }
+        });
+      }
+
+      // Record PDP Consent
+      await tx.consentRecord.create({
+        data: {
+          tenantId,
+          customerId: customer.id,
+          consentType: 'TERMS_AND_PRIVACY_PDP',
+          agreed: true
+        }
+      });
+
+      // Record Audit Log
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: creatorStaffId,
+          action: AuditAction.CREATE,
+          entity: 'CUSTOMER',
+          entityId: customer.id,
+          details: JSON.stringify({
+            customerNumber,
+            fullName: customer.fullName,
+            packageName: servicePkg.name
+          })
+        }
+      });
+
+      return {
+        customer,
+        customerService,
+        defaultPortalPassword: defaultPassword
+      };
+    });
+  }
+
+  /**
+   * Get Customers list with filters and pagination
+   */
+  async getCustomers(
+    tenantId: string,
+    query: {
+      search?: string;
+      status?: CustomerStatus;
+      packageId?: string;
+      page?: number;
+      limit?: number;
+    }
+  ) {
+    const page = Number(query.page) || 1;
+    const limit = Number(query.limit) || 20;
+    const skip = (page - 1) * limit;
+
+    const where: any = { tenantId };
+
+    if (query.status) {
+      where.status = query.status;
+    }
+
+    if (query.search) {
+      where.OR = [
+        { fullName: { contains: query.search, mode: 'insensitive' } },
+        { customerNumber: { contains: query.search, mode: 'insensitive' } },
+        { phone: { contains: query.search } },
+        { installationAddress: { contains: query.search, mode: 'insensitive' } }
+      ];
+    }
+
+    if (query.packageId) {
+      where.services = {
+        some: { packageId: query.packageId }
+      };
+    }
+
+    const [total, customers] = await Promise.all([
+      prisma.customer.count({ where }),
+      prisma.customer.findMany({
+        where,
+        skip,
+        take: limit,
+        include: {
+          services: {
+            include: {
+              package: { select: { id: true, name: true, speedMbps: true, monthlyFee: true } },
+              odpPort: {
+                include: {
+                  odp: { select: { code: true, name: true } }
+                }
+              }
+            }
+          }
+        },
+        orderBy: { createdAt: 'desc' }
+      })
+    ]);
+
+    const formatted = customers.map((c) => {
+      const activeService = c.services[0];
+      const rawNik = c.nikEncrypted ? decryptSensitive(c.nikEncrypted) : null;
+      return {
+        ...c,
+        nikMasked: rawNik ? maskNik(rawNik) : null,
+        nikEncrypted: undefined,
+        passwordHash: undefined,
+        activeService: activeService
+          ? {
+              id: activeService.id,
+              packageName: activeService.package.name,
+              speedMbps: activeService.package.speedMbps,
+              monthlyFee: activeService.customMonthlyFee || activeService.package.monthlyFee,
+              odpCode: activeService.odpPort?.odp.code || null,
+              portNumber: activeService.odpPort?.portNumber || null,
+              serviceType: activeService.serviceType,
+              status: activeService.status
+            }
+          : null
+      };
+    });
+
+    return {
+      data: formatted,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit)
+      }
+    };
+  }
+
+  /**
+   * Get Customer Detail by ID
+   */
+  async getCustomerById(tenantId: string, id: string) {
+    const customer = await prisma.customer.findUnique({
+      where: { id, tenantId },
+      include: {
+        services: {
+          include: {
+            package: true,
+            odpPort: {
+              include: {
+                odp: {
+                  include: { odc: { include: { region: true } } }
+                }
+              }
+            }
+          }
+        },
+        devices: true,
+        invoices: {
+          orderBy: { issueDate: 'desc' },
+          take: 12
+        },
+        payments: {
+          orderBy: { paidAt: 'desc' },
+          take: 12
+        }
+      }
+    });
+
+    if (!customer) throw new Error('Pelanggan tidak ditemukan');
+
+    const rawNik = customer.nikEncrypted ? decryptSensitive(customer.nikEncrypted) : null;
+
+    return {
+      ...customer,
+      nikMasked: rawNik ? maskNik(rawNik) : null,
+      passwordHash: undefined
+    };
+  }
+
+  /**
+   * Update Customer Status (e.g. Activate, Isolate, Reactivate, Terminate)
+   */
+  async updateStatus(
+    tenantId: string,
+    customerId: string,
+    newStatus: CustomerStatus,
+    reason?: string,
+    actorStaffId?: string
+  ) {
+    const customer = await prisma.customer.findUnique({
+      where: { id: customerId, tenantId },
+      include: { services: true }
+    });
+
+    if (!customer) throw new Error('Pelanggan tidak ditemukan');
+
+    const oldStatus = customer.status;
+
+    return prisma.$transaction(async (tx) => {
+      const updated = await tx.customer.update({
+        where: { id: customerId },
+        data: {
+          status: newStatus,
+          notes: reason ? `${customer.notes || ''}\n[Status ${newStatus}]: ${reason}`.trim() : customer.notes
+        }
+      });
+
+      // Update primary service status as well
+      if (customer.services.length > 0) {
+        await tx.customerService.updateMany({
+          where: { customerId: customer.id },
+          data: {
+            status: newStatus,
+            ...(newStatus === CustomerStatus.ACTIVE && !customer.services[0].activatedAt
+              ? { activatedAt: new Date() }
+              : {})
+          }
+        });
+      }
+
+      // If terminated, release ODP port so another customer can use it
+      if (newStatus === CustomerStatus.TERMINATED) {
+        for (const s of customer.services) {
+          if (s.odpPortId) {
+            await tx.odpPort.update({
+              where: { id: s.odpPortId },
+              data: { isUsed: false, customerServiceId: null }
+            });
+          }
+        }
+      }
+
+      // Record Audit Log
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: actorStaffId,
+          action:
+            newStatus === CustomerStatus.ISOLATED
+              ? AuditAction.ISOLATE
+              : newStatus === CustomerStatus.ACTIVE
+              ? AuditAction.REACTIVATE
+              : AuditAction.STATUS_CHANGE,
+          entity: 'CUSTOMER',
+          entityId: customerId,
+          details: JSON.stringify({
+            oldStatus,
+            newStatus,
+            reason
+          })
+        }
+      });
+
+      return updated;
+    });
+  }
+}

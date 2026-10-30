@@ -1,0 +1,555 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+
+enum SaasPlanTier {
+  STARTER
+  BUSINESS
+  PRO
+}
+
+enum TenantStatus {
+  TRIAL
+  ACTIVE
+  GRACE_PERIOD
+  READ_ONLY
+  SUSPENDED
+}
+
+enum UserRoleType {
+  SUPER_ADMIN
+  OWNER
+  STAFF
+}
+
+enum StaffSubRole {
+  BILLING_ADMIN
+  TECHNICIAN
+  CUSTOMER_SERVICE
+}
+
+enum CustomerStatus {
+  PROSPECT
+  SURVEY_PENDING
+  SCHEDULED
+  ACTIVE
+  ISOLATED
+  TERMINATED
+  REJECTED
+}
+
+enum ServiceType {
+  HOME
+  BUSINESS
+  OFFICE
+  OTHER
+}
+
+enum DeviceOwnership {
+  ISP_OWNED
+  CUSTOMER_OWNED
+}
+
+enum BillingCycleMode {
+  FIXED_DATE
+  ANNIVERSARY
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+  VOID
+}
+
+enum PaymentStatus {
+  PENDING_VERIFICATION
+  CONFIRMED
+  REJECTED
+  VOID
+}
+
+enum PaymentMethodType {
+  BANK_TRANSFER
+  EWALLET
+  QRIS_STATIC
+  CASH
+  PAYMENT_GATEWAY
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  VOID
+  ISOLATE
+  REACTIVATE
+  IMPERSONATE
+  STATUS_CHANGE
+  LOGIN
+}
+
+// -------------------------------------------------------------
+// TENANT & USERS (Staff & Super Admin)
+// -------------------------------------------------------------
+
+model Tenant {
+  id            String       @id @default(uuid())
+  name          String
+  code          String       @unique // e.g. "nekonet"
+  subdomain     String?      @unique
+  status        TenantStatus @default(TRIAL)
+  planTier      SaasPlanTier @default(STARTER)
+  phone         String
+  email         String
+  address       String?
+  logoUrl       String?
+  invoiceHeader String?
+  invoiceFooter String?
+  maxCustomers  Int          @default(100)
+  maxStaff      Int          @default(3)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  users               User[]
+  regions             Region[]
+  odcs                Odc[]
+  odps                Odp[]
+  servicePackages     ServicePackage[]
+  billingCycleConfigs BillingCycleConfig[]
+  customers           Customer[]
+  invoices            Invoice[]
+  paymentMethods      PaymentMethod[]
+  payments            Payment[]
+  auditLogs           AuditLog[]
+  devices             Device[]
+
+  @@map("tenants")
+}
+
+model User {
+  id           String        @id @default(uuid())
+  tenantId     String?       // null for SUPER_ADMIN
+  email        String        @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         UserRoleType  @default(STAFF)
+  subRole      StaffSubRole?
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  tenant       Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  auditLogs    AuditLog[]
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+// -------------------------------------------------------------
+// NETWORK HIERARCHY: Wilayah -> ODC -> ODP -> OdpPort
+// -------------------------------------------------------------
+
+model Region {
+  id          String   @id @default(uuid())
+  tenantId    String
+  code        String
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  odcs                Odc[]
+  billingCycleConfigs BillingCycleConfig[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId])
+  @@map("regions")
+}
+
+model Odc {
+  id          String   @id @default(uuid())
+  tenantId    String
+  regionId    String
+  code        String
+  name        String
+  latitude    Float?
+  longitude   Float?
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  region   Region   @relation(fields: [regionId], references: [id], onDelete: Restrict)
+  odps     Odp[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, regionId])
+  @@map("odcs")
+}
+
+model Odp {
+  id         String   @id @default(uuid())
+  tenantId   String
+  odcId      String
+  code       String
+  name       String
+  latitude   Float?
+  longitude  Float?
+  totalPorts Int      @default(8)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  odc      Odc       @relation(fields: [odcId], references: [id], onDelete: Restrict)
+  ports    OdpPort[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, odcId])
+  @@map("odps")
+}
+
+model OdpPort {
+  id                String   @id @default(uuid())
+  odpId             String
+  portNumber        Int
+  isUsed            Boolean  @default(false)
+  customerServiceId String?  @unique
+
+  odp             Odp              @relation(fields: [odpId], references: [id], onDelete: Cascade)
+  customerService CustomerService? @relation(fields: [customerServiceId], references: [id])
+
+  @@unique([odpId, portNumber])
+  @@index([odpId])
+  @@map("odp_ports")
+}
+
+// -------------------------------------------------------------
+// SERVICE PACKAGES
+// -------------------------------------------------------------
+
+model ServicePackage {
+  id                     String      @id @default(uuid())
+  tenantId               String
+  name                   String
+  speedMbps              Int
+  monthlyFee             Float
+  installationFeeDefault Float       @default(0)
+  serviceType            ServiceType @default(HOME)
+  isActive               Boolean     @default(true)
+  description            String?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customerServices CustomerService[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("service_packages")
+}
+
+// -------------------------------------------------------------
+// BILLING CYCLE CONFIG
+// -------------------------------------------------------------
+
+model BillingCycleConfig {
+  id              String           @id @default(uuid())
+  tenantId        String
+  regionId        String?          // null means ISP-wide default cycle
+  mode            BillingCycleMode @default(FIXED_DATE)
+  issueDay        Int              @default(1)
+  dueDaysOffset   Int              @default(10)
+  gracePeriodDays Int              @default(3)
+  enableProrate   Boolean          @default(false)
+  penaltyAmount   Float            @default(0)
+  taxPercentage   Float            @default(0)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  region Region? @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, regionId])
+  @@index([tenantId])
+  @@map("billing_cycle_configs")
+}
+
+// -------------------------------------------------------------
+// CUSTOMER & SERVICES
+// -------------------------------------------------------------
+
+model Customer {
+  id                  String         @id @default(uuid())
+  tenantId            String
+  customerNumber      String         // e.g. "CUST-2026-0001"
+  fullName            String
+  nikEncrypted        String?
+  email               String?
+  phone               String
+  altPhone            String?
+  ktpAddress          String?
+  installationAddress String
+  rtRw                String?
+  village             String
+  district            String
+  regency             String
+  province            String
+  latitude            Float?
+  longitude           Float?
+  status              CustomerStatus @default(PROSPECT)
+  balance             Float          @default(0)
+  notes               String?
+  passwordHash        String?
+  firstLogin          Boolean        @default(true)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  tenant         Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  services       CustomerService[]
+  devices        Device[]
+  invoices       Invoice[]
+  payments       Payment[]
+  consentRecords ConsentRecord[]
+
+  @@unique([tenantId, customerNumber])
+  @@index([tenantId, phone])
+  @@index([tenantId, status])
+  @@map("customers")
+}
+
+model CustomerService {
+  id                     String         @id @default(uuid())
+  tenantId               String
+  customerId             String
+  packageId              String
+  odpPortId              String?        @unique
+  serviceType            ServiceType    @default(HOME)
+  customMonthlyFee       Float?
+  pppoeUsername          String?
+  pppoePasswordEncrypted String?
+  activatedAt            DateTime?
+  status                 CustomerStatus @default(PROSPECT)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  customer Customer       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  package  ServicePackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  odpPort  OdpPort?
+
+  @@index([tenantId, customerId])
+  @@map("customer_services")
+}
+
+model Device {
+  id           String          @id @default(uuid())
+  tenantId     String
+  customerId   String
+  deviceType   String          // ONT/Modem, Router, etc.
+  brandModel   String
+  serialNumber String
+  macAddress   String?
+  ownership    DeviceOwnership @default(ISP_OWNED)
+  ssid         String?
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, serialNumber])
+  @@index([tenantId, customerId])
+  @@map("devices")
+}
+
+// -------------------------------------------------------------
+// BILLING & INVOICES
+// -------------------------------------------------------------
+
+model Invoice {
+  id              String        @id @default(uuid())
+  tenantId        String
+  customerId      String
+  invoiceNumber   String        // e.g. "INV-202610-0001"
+  billingPeriod   String        // "2026-10"
+  packageNameSnap String
+  packageFeeSnap  Float
+  subtotal        Float
+  discount        Float         @default(0)
+  penaltyFee      Float         @default(0)
+  taxAmount       Float         @default(0)
+  totalAmount     Float
+  paidAmount      Float         @default(0)
+  remainingAmount Float
+  status          InvoiceStatus @default(ISSUED)
+  issueDate       DateTime      @default(now())
+  dueDate         DateTime
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer    Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  items       InvoiceItem[]
+  allocations PaymentAllocation[]
+
+  @@unique([tenantId, customerId, billingPeriod])
+  @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, customerId])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id          String @id @default(uuid())
+  invoiceId   String
+  description String
+  amount      Float
+  itemType    String // PACKAGE, INSTALLATION, PENALTY, DISCOUNT, TAX, OTHER
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@index([invoiceId])
+  @@map("invoice_items")
+}
+
+// -------------------------------------------------------------
+// PAYMENT & AUDIT
+// -------------------------------------------------------------
+
+model PaymentMethod {
+  id            String            @id @default(uuid())
+  tenantId      String
+  name          String
+  type          PaymentMethodType
+  provider      String?           // BCA, Mandiri, Dana, QRIS, etc.
+  accountNumber String?
+  accountHolder String?
+  qrImageUrl    String?
+  instructions  String?
+  displayOrder  Int               @default(0)
+  isActive      Boolean           @default(true)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, isActive])
+  @@map("payment_methods")
+}
+
+model Payment {
+  id                String            @id @default(uuid())
+  tenantId          String
+  customerId        String
+  receiptNumber     String            // e.g. "RCT-202610-0001"
+  amount            Float
+  methodType        PaymentMethodType
+  methodName        String
+  accountNumber     String?
+  accountHolder     String?
+  proofUrl          String?
+  status            PaymentStatus     @default(CONFIRMED)
+  paidAt            DateTime          @default(now())
+  confirmedAt       DateTime?
+  confirmedByUserId String?
+  rejectionReason   String?
+  isVoided          Boolean           @default(false)
+  voidReason        String?
+  voidedAt          DateTime?
+  voidedByUserId    String?
+  notes             String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer    Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  allocations PaymentAllocation[]
+  events      PaymentEvent[]
+
+  @@unique([tenantId, receiptNumber])
+  @@index([tenantId, customerId])
+  @@index([tenantId, status])
+  @@map("payments")
+}
+
+model PaymentAllocation {
+  id        String   @id @default(uuid())
+  paymentId String
+  invoiceId String
+  amount    Float
+  createdAt DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+  @@index([invoiceId])
+  @@map("payment_allocations")
+}
+
+model PaymentEvent {
+  id              String      @id @default(uuid())
+  tenantId        String
+  paymentId       String
+  action          AuditAction
+  actorUserId     String?
+  actorCustomerId String?
+  notes           String?
+  previousState   String?     // JSON string
+  newState        String?     // JSON string
+  createdAt       DateTime    @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, paymentId])
+  @@map("payment_events")
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  tenantId   String?
+  userId     String?
+  action     AuditAction
+  entity     String      // e.g. "CUSTOMER", "INVOICE", "PAYMENT", "TENANT"
+  entityId   String?
+  details    String?     // JSON string
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime    @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@map("audit_logs")
+}
+
+model ConsentRecord {
+  id          String   @id @default(uuid())
+  tenantId    String
+  customerId  String
+  consentType String   // "TERMS_AND_PRIVACY_PDP"
+  agreed      Boolean  @default(true)
+  ipAddress   String?
+  userAgent   String?
+  agreedAt    DateTime @default(now())
+
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+  @@map("consent_records")
+}

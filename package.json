@@ -1,0 +1,23 @@
+{
+  "name": "sistem-billing-isp-ftth",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sistem Billing Pelanggan ISP FTTH PPPoE Rumahan (SaaS Multi-Tenant)",
+  "packageManager": "pnpm@10.27.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @isp/api dev",
+    "dev:web": "pnpm --filter @isp/web dev",
+    "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",
+    "build:shared": "pnpm --filter @isp/shared build",
+    "prisma:generate": "pnpm --filter @isp/api prisma:generate",
+    "prisma:migrate": "pnpm --filter @isp/api prisma:migrate",
+    "prisma:seed": "pnpm --filter @isp/api prisma:seed",
+    "lint": "pnpm -r lint",
+    "clean": "pnpm -r exec rimraf dist node_modules"
+  },
+  "devDependencies": {
+    "rimraf": "^6.0.1",
+    "typescript": "^5.7.2"
+  }
+}
