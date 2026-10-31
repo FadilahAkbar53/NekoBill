@@ -17,6 +17,7 @@ import { PaymentsPage } from './pages/payments/PaymentsPage';
 import { BillingCyclePage } from './pages/billing/BillingCyclePage';
 import { CustomerPortalPage } from './pages/portal/CustomerPortalPage';
 import { ProfileISPPage } from './pages/settings/ProfileISPPage';
+import { StaffManagementPage } from './pages/settings/StaffManagementPage';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -49,6 +50,7 @@ export const App: React.FC = () => {
               <Route path="payments" element={<PaymentsPage />} />
               <Route path="cycles" element={<BillingCyclePage />} />
               <Route path="settings/profile" element={<ProfileISPPage />} />
+              <Route path="settings/staff" element={<StaffManagementPage />} />
             </Route>
 
             {/* Fallback */}

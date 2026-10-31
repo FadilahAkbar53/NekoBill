@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ShieldCheck,
   User,
+  UserCog,
   LogOut
 } from 'lucide-react';
 
@@ -32,6 +33,47 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
 
   // Accordion state for Pelanggan
   const [customerMenuOpen, setCustomerMenuOpen] = useState(isCustomerPath);
+
+  // Role Detection & Permissions
+  const isOwner = staffUser?.role === 'OWNER' || staffUser?.role === 'SUPER_ADMIN';
+  const isBillingAdmin = staffUser?.subRole === 'BILLING_ADMIN';
+  const isTechnician = staffUser?.subRole === 'TECHNICIAN';
+
+  const canSeeNetwork = isOwner || isTechnician;
+  const canSeePackages = isOwner || isBillingAdmin;
+  const canSeeBilling = isOwner || isBillingAdmin;
+  const canSeePayments = isOwner || isBillingAdmin;
+  const canSeeCycles = isOwner;
+  const canRegisterCustomer = isOwner || isBillingAdmin;
+
+  const renderRoleBadge = () => {
+    if (isOwner) {
+      return (
+        <span className="bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
+          OWNER
+        </span>
+      );
+    }
+    if (isBillingAdmin) {
+      return (
+        <span className="bg-sky-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
+          KASIR
+        </span>
+      );
+    }
+    if (isTechnician) {
+      return (
+        <span className="bg-amber-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
+          TEKNISI
+        </span>
+      );
+    }
+    return (
+      <span className="bg-slate-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
+        STAF
+      </span>
+    );
+  };
 
   return (
     <aside
@@ -154,165 +196,203 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
                     <span>Daftar Pelanggan</span>
                   </NavLink>
 
-                  <NavLink
-                    to="/customers/new"
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                        isActive
-                          ? 'bg-sky-600/20 text-sky-300 font-bold'
-                          : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
-                      }`
-                    }
-                  >
-                    <UserPlus className="h-3.5 w-3.5 text-sky-400" />
-                    <span>Pendaftaran Baru</span>
-                  </NavLink>
+                  {canRegisterCustomer && (
+                    <NavLink
+                      to="/customers/new"
+                      className={({ isActive }) =>
+                        `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                          isActive
+                            ? 'bg-sky-600/20 text-sky-300 font-bold'
+                            : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                        }`
+                      }
+                    >
+                      <UserPlus className="h-3.5 w-3.5 text-sky-400" />
+                      <span>Pendaftaran Baru</span>
+                    </NavLink>
+                  )}
                 </div>
               )}
             </div>
           )}
         </div>
 
-        {/* Jaringan (ODC / ODP) */}
-        <NavLink
-          to="/network"
-          title="Jaringan (ODC / ODP)"
-          className={({ isActive }) =>
-            isCollapsed
-              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`
-              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                }`
-          }
-        >
-          <Network className="h-4 w-4 flex-shrink-0" />
-          {!isCollapsed && <span>Jaringan (ODC / ODP)</span>}
-        </NavLink>
-
-        {/* Paket Layanan */}
-        <NavLink
-          to="/packages"
-          title="Paket Layanan"
-          className={({ isActive }) =>
-            isCollapsed
-              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`
-              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                }`
-          }
-        >
-          <Package className="h-4 w-4 flex-shrink-0" />
-          {!isCollapsed && <span>Paket Layanan</span>}
-        </NavLink>
-
-        {/* Tagihan & Invoice */}
-        <NavLink
-          to="/billing"
-          title="Tagihan & Invoice"
-          className={({ isActive }) =>
-            isCollapsed
-              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`
-              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                }`
-          }
-        >
-          <Receipt className="h-4 w-4 flex-shrink-0" />
-          {!isCollapsed && <span>Tagihan & Invoice</span>}
-        </NavLink>
-
-        {/* Kasir & Pembayaran */}
-        <NavLink
-          to="/payments"
-          title="Kasir & Pembayaran"
-          className={({ isActive }) =>
-            isCollapsed
-              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`
-              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                }`
-          }
-        >
-          <CreditCard className="h-4 w-4 flex-shrink-0" />
-          {!isCollapsed && <span>Kasir & Pembayaran</span>}
-        </NavLink>
-
-        {/* Siklus Tagihan */}
-        <NavLink
-          to="/cycles"
-          title="Siklus Tagihan"
-          className={({ isActive }) =>
-            isCollapsed
-              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`
-              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                }`
-          }
-        >
-          <Settings className="h-4 w-4 flex-shrink-0" />
-          {!isCollapsed && <span>Siklus Tagihan</span>}
-        </NavLink>
-
-        {/* SECTION 2: ADMINISTRASI SISTEM */}
-        {isCollapsed ? (
-          <div className="border-t border-slate-800/80 my-2.5 mx-2" />
-        ) : (
-          <div className="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Administrasi Sistem
-          </div>
+        {/* Jaringan (ODC / ODP) - Khusus Owner & Teknisi */}
+        {canSeeNetwork && (
+          <NavLink
+            to="/network"
+            title="Jaringan (ODC / ODP)"
+            className={({ isActive }) =>
+              isCollapsed
+                ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`
+                : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                  }`
+            }
+          >
+            <Network className="h-4 w-4 flex-shrink-0" />
+            {!isCollapsed && <span>Jaringan (ODC / ODP)</span>}
+          </NavLink>
         )}
 
-        {/* Profil ISP */}
-        <NavLink
-          to="/settings/profile"
-          title="Profil ISP"
-          className={({ isActive }) =>
-            isCollapsed
-              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
-                }`
-              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-                }`
-          }
-        >
-          <Building2 className="h-4 w-4 flex-shrink-0 text-amber-400" />
-          {!isCollapsed && <span>Profil ISP</span>}
-        </NavLink>
+        {/* Paket Layanan - Khusus Owner & Kasir */}
+        {canSeePackages && (
+          <NavLink
+            to="/packages"
+            title="Paket Layanan"
+            className={({ isActive }) =>
+              isCollapsed
+                ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`
+                : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                  }`
+            }
+          >
+            <Package className="h-4 w-4 flex-shrink-0" />
+            {!isCollapsed && <span>Paket Layanan</span>}
+          </NavLink>
+        )}
+
+        {/* Tagihan & Invoice - Khusus Owner & Kasir */}
+        {canSeeBilling && (
+          <NavLink
+            to="/billing"
+            title="Tagihan & Invoice"
+            className={({ isActive }) =>
+              isCollapsed
+                ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`
+                : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                  }`
+            }
+          >
+            <Receipt className="h-4 w-4 flex-shrink-0" />
+            {!isCollapsed && <span>Tagihan & Invoice</span>}
+          </NavLink>
+        )}
+
+        {/* Kasir & Pembayaran - Khusus Owner & Kasir */}
+        {canSeePayments && (
+          <NavLink
+            to="/payments"
+            title="Kasir & Pembayaran"
+            className={({ isActive }) =>
+              isCollapsed
+                ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`
+                : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                  }`
+            }
+          >
+            <CreditCard className="h-4 w-4 flex-shrink-0" />
+            {!isCollapsed && <span>Kasir & Pembayaran</span>}
+          </NavLink>
+        )}
+
+        {/* Siklus Tagihan - Khusus Owner */}
+        {canSeeCycles && (
+          <NavLink
+            to="/cycles"
+            title="Siklus Tagihan"
+            className={({ isActive }) =>
+              isCollapsed
+                ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`
+                : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                  }`
+            }
+          >
+            <Settings className="h-4 w-4 flex-shrink-0" />
+            {!isCollapsed && <span>Siklus Tagihan</span>}
+          </NavLink>
+        )}
+
+        {/* SECTION 2: ADMINISTRASI SISTEM - Khusus Owner */}
+        {isOwner && (
+          <>
+            {isCollapsed ? (
+              <div className="border-t border-slate-800/80 my-2.5 mx-2" />
+            ) : (
+              <div className="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Administrasi Sistem
+              </div>
+            )}
+
+            {/* Manajemen Staf */}
+            <NavLink
+              to="/settings/staff"
+              title="Manajemen Staf"
+              className={({ isActive }) =>
+                isCollapsed
+                  ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                    }`
+                  : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                    }`
+              }
+            >
+              <UserCog className="h-4 w-4 flex-shrink-0 text-sky-400" />
+              {!isCollapsed && <span>Manajemen Staf</span>}
+            </NavLink>
+
+            {/* Profil ISP */}
+            <NavLink
+              to="/settings/profile"
+              title="Profil ISP"
+              className={({ isActive }) =>
+                isCollapsed
+                  ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                    }`
+                  : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                    }`
+              }
+            >
+              <Building2 className="h-4 w-4 flex-shrink-0 text-amber-400" />
+              {!isCollapsed && <span>Profil ISP</span>}
+            </NavLink>
+          </>
+        )}
 
         {/* Shortcut Portal Pelanggan */}
         <a
@@ -322,8 +402,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           title="Portal Pelanggan (Tab Baru)"
           className={
             isCollapsed
-              ? 'h-10 w-10 mx-auto flex items-center justify-center rounded-xl text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition-all'
-              : 'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-400 hover:bg-slate-800/60 transition-all border border-slate-800/60'
+              ? 'h-10 w-10 mx-auto flex items-center justify-center rounded-xl text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition-all mt-2'
+              : 'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-400 hover:bg-slate-800/60 transition-all border border-slate-800/60 mt-2'
           }
         >
           <div className="flex items-center gap-3">
@@ -350,9 +430,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
                 {staffUser?.fullName || 'Budi Santoso (Owner)'}
               </div>
               <div className="mt-0.5">
-                <span className="bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
-                  {staffUser?.role === 'OWNER' ? 'OWNER' : (staffUser?.subRole || 'OWNER')}
-                </span>
+                {renderRoleBadge()}
               </div>
             </div>
           </div>
