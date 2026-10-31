@@ -19,3 +19,4 @@ router.patch('/:id/toggle', (req, res, next) => controller.toggleStaffStatus(req
 router.delete('/:id', (req, res, next) => controller.deleteStaff(req, res, next));
 
 export const staffRoutes = router;
+
