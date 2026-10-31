@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  CustomerStatus,
   ServiceType,
   DeviceOwnership,
   PaymentMethodType,
@@ -85,9 +86,10 @@ export const customerRegisterSchema = z.object({
   latitude: z.number().optional().nullable(),
   longitude: z.number().optional().nullable(),
 
-  // C. Layanan
+  // C. Layanan & Status Awal
   packageId: z.string().uuid('Paket layanan harus dipilih'),
   serviceType: z.nativeEnum(ServiceType).default(ServiceType.HOME),
+  initialStatus: z.nativeEnum(CustomerStatus).default(CustomerStatus.SURVEY_PENDING),
   customMonthlyFee: z.number().optional().nullable(),
   desiredInstallDate: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),

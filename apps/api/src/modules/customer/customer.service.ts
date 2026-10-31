@@ -87,6 +87,8 @@ export class CustomerService {
     const passwordHash = await bcrypt.hash(defaultPassword, 10);
 
     // 6. Execute atomic transaction
+    const initialStatus = input.initialStatus || CustomerStatus.SURVEY_PENDING;
+
     return prisma.$transaction(async (tx) => {
       // Create Customer
       const customer = await tx.customer.create({
@@ -107,7 +109,7 @@ export class CustomerService {
           province: input.province.trim(),
           latitude: input.latitude,
           longitude: input.longitude,
-          status: CustomerStatus.SURVEY_PENDING,
+          status: initialStatus,
           passwordHash,
           firstLogin: true,
           notes: input.notes
@@ -122,7 +124,8 @@ export class CustomerService {
           packageId: servicePkg.id,
           serviceType: input.serviceType,
           customMonthlyFee: input.customMonthlyFee || servicePkg.monthlyFee,
-          status: CustomerStatus.SURVEY_PENDING,
+          status: initialStatus,
+          activatedAt: initialStatus === CustomerStatus.ACTIVE ? new Date() : null,
           odpPortId: input.odpPortId || null
         }
       });
