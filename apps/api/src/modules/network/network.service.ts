@@ -29,6 +29,17 @@ export class NetworkService {
     });
   }
 
+  async updateRegion(tenantId: string, id: string, input: Partial<z.infer<typeof regionSchema>>) {
+    return prisma.region.update({
+      where: { id, tenantId },
+      data: {
+        ...(input.code ? { code: input.code.toUpperCase().trim() } : {}),
+        ...(input.name ? { name: input.name.trim() } : {}),
+        description: input.description
+      }
+    });
+  }
+
   async deleteRegion(tenantId: string, id: string) {
     const odcCount = await prisma.odc.count({
       where: { tenantId, regionId: id }
@@ -67,6 +78,20 @@ export class NetworkService {
         name: input.name.trim(),
         latitude: input.latitude,
         longitude: input.longitude,
+        description: input.description
+      }
+    });
+  }
+
+  async updateOdc(tenantId: string, id: string, input: Partial<z.infer<typeof odcSchema>>) {
+    return prisma.odc.update({
+      where: { id, tenantId },
+      data: {
+        ...(input.regionId ? { regionId: input.regionId } : {}),
+        ...(input.code ? { code: input.code.toUpperCase().trim() } : {}),
+        ...(input.name ? { name: input.name.trim() } : {}),
+        ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
+        ...(input.longitude !== undefined ? { longitude: input.longitude } : {}),
         description: input.description
       }
     });
@@ -155,6 +180,34 @@ export class NetworkService {
 
       return odp;
     });
+  }
+
+  async updateOdp(
+    tenantId: string,
+    id: string,
+    input: { odcId?: string; code?: string; name?: string; latitude?: number | null; longitude?: number | null }
+  ) {
+    return prisma.odp.update({
+      where: { id, tenantId },
+      data: {
+        ...(input.odcId ? { odcId: input.odcId } : {}),
+        ...(input.code ? { code: input.code.toUpperCase().trim() } : {}),
+        ...(input.name ? { name: input.name.trim() } : {}),
+        ...(input.latitude !== undefined ? { latitude: input.latitude } : {}),
+        ...(input.longitude !== undefined ? { longitude: input.longitude } : {})
+      }
+    });
+  }
+
+  async deleteOdp(tenantId: string, id: string) {
+    const usedCount = await prisma.odpPort.count({
+      where: { odpId: id, isUsed: true }
+    });
+    if (usedCount > 0) {
+      throw new Error('ODP tidak dapat dihapus karena masih ada port yang terhubung ke pelanggan');
+    }
+    await prisma.odpPort.deleteMany({ where: { odpId: id } });
+    return prisma.odp.delete({ where: { id, tenantId } });
   }
 
   async getAvailablePorts(tenantId: string) {

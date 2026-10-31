@@ -54,6 +54,24 @@ export class CustomerController {
     }
   }
 
+  async updateCustomer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.updateCustomer(
+        req.tenantId!,
+        req.params.id as string,
+        req.body,
+        req.user?.userId
+      );
+      return res.json({
+        success: true,
+        message: 'Data pelanggan berhasil diperbarui',
+        data: result
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async updateStatus(req: Request, res: Response, next: NextFunction) {
     try {
       const { status, reason } = req.body;

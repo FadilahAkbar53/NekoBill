@@ -25,6 +25,15 @@ export class NetworkController {
     }
   }
 
+  async updateRegion(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.updateRegion(req.tenantId!, req.params.id as string, req.body);
+      return res.json({ success: true, message: 'Wilayah berhasil diperbarui', data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async deleteRegion(req: Request, res: Response, next: NextFunction) {
     try {
       await service.deleteRegion(req.tenantId!, req.params.id as string);
@@ -55,6 +64,15 @@ export class NetworkController {
     }
   }
 
+  async updateOdc(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.updateOdc(req.tenantId!, req.params.id as string, req.body);
+      return res.json({ success: true, message: 'ODC berhasil diperbarui', data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async deleteOdc(req: Request, res: Response, next: NextFunction) {
     try {
       await service.deleteOdc(req.tenantId!, req.params.id as string);
@@ -80,6 +98,24 @@ export class NetworkController {
       const validated = odpSchema.parse(req.body);
       const result = await service.createOdp(req.tenantId!, validated);
       return res.status(201).json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async updateOdp(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.updateOdp(req.tenantId!, req.params.id as string, req.body);
+      return res.json({ success: true, message: 'ODP berhasil diperbarui', data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async deleteOdp(req: Request, res: Response, next: NextFunction) {
+    try {
+      await service.deleteOdp(req.tenantId!, req.params.id as string);
+      return res.json({ success: true, message: 'ODP berhasil dihapus' });
     } catch (error) {
       return next(error);
     }

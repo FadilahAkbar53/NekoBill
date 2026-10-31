@@ -9,10 +9,13 @@ import {
   ShieldAlert,
   CheckCircle2,
   XCircle,
-  MoreVertical,
   Phone,
   MapPin,
-  Wifi
+  Wifi,
+  Pencil,
+  Save,
+  Clock,
+  Network
 } from 'lucide-react';
 import { CustomerStatus } from '@isp/shared';
 
@@ -23,6 +26,22 @@ export const CustomerListPage: React.FC = () => {
   const [activeCustomerForAction, setActiveCustomerForAction] = useState<any | null>(null);
   const [statusActionReason, setStatusActionReason] = useState('');
 
+  // Edit Customer State
+  const [editingCustomer, setEditingCustomer] = useState<any | null>(null);
+  const [editForm, setEditForm] = useState({
+    fullName: '',
+    phone: '',
+    altPhone: '',
+    email: '',
+    installationAddress: '',
+    rtRw: '',
+    village: '',
+    district: '',
+    packageId: '',
+    notes: ''
+  });
+
+  // Fetch customers
   const { data, isLoading } = useQuery({
     queryKey: ['customers', searchTerm, selectedStatus],
     queryFn: async () => {
@@ -36,6 +55,12 @@ export const CustomerListPage: React.FC = () => {
     }
   });
 
+  // Fetch active packages for editing
+  const { data: packages } = useQuery({
+    queryKey: ['packages', 'active'],
+    queryFn: async () => (await api.get('/packages', { params: { active: 'true' } })).data.data
+  });
+
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status, reason }: { id: string; status: CustomerStatus; reason?: string }) => {
       await api.patch(`/customers/${id}/status`, { status, reason });
@@ -47,6 +72,41 @@ export const CustomerListPage: React.FC = () => {
       setStatusActionReason('');
     }
   });
+
+  const updateCustomerMutation = useMutation({
+    mutationFn: async ({ id, payload }: { id: string; payload: any }) => {
+      await api.put(`/customers/${id}`, payload);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['customers'] });
+      setEditingCustomer(null);
+    }
+  });
+
+  const openEditModal = (c: any) => {
+    setEditingCustomer(c);
+    setEditForm({
+      fullName: c.fullName || '',
+      phone: c.phone || '',
+      altPhone: c.altPhone || '',
+      email: c.email || '',
+      installationAddress: c.installationAddress || '',
+      rtRw: c.rtRw || '',
+      village: c.village || '',
+      district: c.district || '',
+      packageId: c.services?.[0]?.packageId || '',
+      notes: c.notes || ''
+    });
+  };
+
+  const handlePhoneInput = (val: string, field: 'phone' | 'altPhone') => {
+    let cleaned = val.replace(/[^\d+]/g, '');
+    if (cleaned.includes('+')) {
+      cleaned = '+' + cleaned.replace(/\+/g, '');
+    }
+    cleaned = cleaned.slice(0, 16);
+    setEditForm((prev) => ({ ...prev, [field]: cleaned }));
+  };
 
   const getStatusBadge = (status: CustomerStatus) => {
     switch (status) {
@@ -144,13 +204,13 @@ export const CustomerListPage: React.FC = () => {
                     <td className="py-3.5 px-4">
                       <div className="font-semibold text-slate-800 text-sm">{c.fullName}</div>
                       <div className="flex items-center gap-3 text-slate-500 text-[11px] mt-0.5">
-                        <span className="flex items-center gap-1">
+                        <span className="flex items-center gap-1 font-mono">
                           <Phone className="h-3 w-3 text-slate-400" />
                           <span>{c.phone}</span>
                         </span>
                         <span className="flex items-center gap-1 truncate max-w-xs" title={c.installationAddress}>
                           <MapPin className="h-3 w-3 text-slate-400 flex-shrink-0" />
-                          <span className="truncate">{c.village}, {c.district}</span>
+                          <span>{c.installationAddress}</span>
                         </span>
                       </div>
                     </td>
@@ -168,7 +228,7 @@ export const CustomerListPage: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       {c.activeService?.odpCode ? (
-                        <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                        <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-700">
                           <Wifi className="h-3.5 w-3.5 text-sky-600" />
                           <span>
                             {c.activeService.odpCode} (Port {c.activeService.portNumber})
@@ -180,12 +240,24 @@ export const CustomerListPage: React.FC = () => {
                     </td>
                     <td className="py-3.5 px-4">{getStatusBadge(c.status)}</td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => setActiveCustomerForAction(c)}
-                        className="px-2.5 py-1 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-medium transition-all"
-                      >
-                        Kelola Status
-                      </button>
+                      <div className="flex items-center justify-end gap-2">
+                        {/* Tombol Edit Pelanggan */}
+                        <button
+                          onClick={() => openEditModal(c)}
+                          title="Edit Data Pelanggan"
+                          className="px-2.5 py-1 text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                        >
+                          <Pencil className="h-3 w-3" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          onClick={() => setActiveCustomerForAction(c)}
+                          className="px-2.5 py-1 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                        >
+                          Kelola Status
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -200,6 +272,164 @@ export const CustomerListPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* MODAL EDIT DATA PELANGGAN */}
+      {editingCustomer && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 my-8">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <div>
+                <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                  <Pencil className="h-4 w-4 text-sky-600" />
+                  <span>Edit Data Pelanggan</span>
+                </h3>
+                <p className="text-xs text-slate-500 font-mono">
+                  ID: {editingCustomer.customerNumber} • Terdaftar sejak {new Date(editingCustomer.createdAt).toLocaleDateString('id-ID')}
+                </p>
+              </div>
+              <button
+                onClick={() => setEditingCustomer(null)}
+                className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateCustomerMutation.mutate({
+                  id: editingCustomer.id,
+                  payload: editForm
+                });
+              }}
+              className="space-y-4 text-xs"
+            >
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nama Lengkap</label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.fullName}
+                    onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-medium"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Nomor WhatsApp Aktif</label>
+                  <input
+                    type="tel"
+                    required
+                    maxLength={16}
+                    value={editForm.phone}
+                    onChange={(e) => handlePhoneInput(e.target.value, 'phone')}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Telepon Alternatif (Opsional)</label>
+                  <input
+                    type="tel"
+                    maxLength={16}
+                    value={editForm.altPhone}
+                    onChange={(e) => handlePhoneInput(e.target.value, 'altPhone')}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Email Pelanggan</label>
+                  <input
+                    type="email"
+                    value={editForm.email}
+                    onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Alamat Pemasangan</label>
+                  <textarea
+                    rows={2}
+                    required
+                    value={editForm.installationAddress}
+                    onChange={(e) => setEditForm({ ...editForm, installationAddress: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Kelurahan / Desa</label>
+                  <input
+                    type="text"
+                    value={editForm.village}
+                    onChange={(e) => setEditForm({ ...editForm, village: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">Kecamatan</label>
+                  <input
+                    type="text"
+                    value={editForm.district}
+                    onChange={(e) => setEditForm({ ...editForm, district: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Paket Layanan Internet</label>
+                  <select
+                    value={editForm.packageId}
+                    onChange={(e) => setEditForm({ ...editForm, packageId: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium"
+                  >
+                    <option value="">-- Pertahankan Paket Saat Ini --</option>
+                    {packages?.map((pkg: any) => (
+                      <option key={pkg.id} value={pkg.id}>
+                        {pkg.name} ({pkg.speedMbps} Mbps) - Rp {pkg.monthlyFee.toLocaleString('id-ID')}/bln
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1">Catatan Tambahan</label>
+                  <input
+                    type="text"
+                    placeholder="misal: Pelanggan minta pasang stopkontak dekat TV..."
+                    value={editForm.notes}
+                    onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCustomer(null)}
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateCustomerMutation.isPending}
+                  className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white font-semibold rounded-xl flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                >
+                  <Save className="h-4 w-4" />
+                  <span>{updateCustomerMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Action Modal (Change Status: Activate / Isolate / Terminate) */}
       {activeCustomerForAction && (
@@ -291,4 +521,3 @@ export const CustomerListPage: React.FC = () => {
     </div>
   );
 };
-

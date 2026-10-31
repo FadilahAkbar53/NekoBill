@@ -312,6 +312,117 @@ export class CustomerService {
   }
 
   /**
+   * Update Customer Details
+   */
+  async updateCustomer(
+    tenantId: string,
+    id: string,
+    input: {
+      fullName: string;
+      phone: string;
+      altPhone?: string | null;
+      email?: string | null;
+      installationAddress: string;
+      rtRw?: string | null;
+      village?: string | null;
+      district?: string | null;
+      regency?: string | null;
+      province?: string | null;
+      notes?: string | null;
+      packageId?: string;
+      odpPortId?: string | null;
+    },
+    staffUserId?: string
+  ) {
+    const customer = await prisma.customer.findUnique({
+      where: { id, tenantId },
+      include: {
+        services: true
+      }
+    });
+
+    if (!customer) throw new Error('Pelanggan tidak ditemukan');
+
+    return prisma.$transaction(async (tx) => {
+      // 1. Update Customer personal & address info
+      const updatedCustomer = await tx.customer.update({
+        where: { id, tenantId },
+        data: {
+          fullName: input.fullName.trim(),
+          phone: input.phone.trim(),
+          altPhone: input.altPhone ? input.altPhone.trim() : null,
+          email: input.email ? input.email.trim() : null,
+          installationAddress: input.installationAddress.trim(),
+          rtRw: input.rtRw || null,
+          village: input.village || customer.village,
+          district: input.district || customer.district,
+          regency: input.regency || customer.regency,
+          province: input.province || customer.province,
+          notes: input.notes !== undefined ? input.notes : customer.notes
+        }
+      });
+
+      // 2. Handle package / ODP port update if services exist
+      const activeService = customer.services[0];
+      if (activeService) {
+        let newPackageFee = activeService.customMonthlyFee;
+        if (input.packageId && input.packageId !== activeService.packageId) {
+          const pkg = await tx.servicePackage.findUnique({
+            where: { id: input.packageId, tenantId }
+          });
+          if (pkg) {
+            newPackageFee = pkg.monthlyFee;
+          }
+        }
+
+        // Port change logic:
+        if (input.odpPortId !== undefined && input.odpPortId !== activeService.odpPortId) {
+          // Free old port
+          if (activeService.odpPortId) {
+            await tx.odpPort.update({
+              where: { id: activeService.odpPortId },
+              data: { isUsed: false, customerServiceId: null }
+            });
+          }
+          // Claim new port if provided
+          if (input.odpPortId) {
+            await tx.odpPort.update({
+              where: { id: input.odpPortId },
+              data: { isUsed: true, customerServiceId: activeService.id }
+            });
+          }
+        }
+
+        await tx.customerService.update({
+          where: { id: activeService.id },
+          data: {
+            packageId: input.packageId || activeService.packageId,
+            customMonthlyFee: newPackageFee,
+            odpPortId: input.odpPortId !== undefined ? input.odpPortId : activeService.odpPortId
+          }
+        });
+      }
+
+      // Record audit log
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: staffUserId,
+          action: AuditAction.UPDATE,
+          entity: 'CUSTOMER',
+          entityId: id,
+          details: JSON.stringify({
+            updatedFields: Object.keys(input),
+            customerNumber: customer.customerNumber
+          })
+        }
+      });
+
+      return updatedCustomer;
+    });
+  }
+
+  /**
    * Update Customer Status (e.g. Activate, Isolate, Reactivate, Terminate)
    */
   async updateStatus(

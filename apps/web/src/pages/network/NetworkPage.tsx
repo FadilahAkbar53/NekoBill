@@ -1,18 +1,39 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Network, Plus, MapPin, Server, Wifi, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  Network,
+  Plus,
+  MapPin,
+  Server,
+  Wifi,
+  CheckCircle2,
+  AlertCircle,
+  Pencil,
+  Trash2,
+  Save
+} from 'lucide-react';
 
 export const NetworkPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'odp' | 'odc' | 'regions'>('odp');
 
-  // Modals state
+  // Add Modals state
   const [showAddRegion, setShowAddRegion] = useState(false);
   const [showAddOdc, setShowAddOdc] = useState(false);
   const [showAddOdp, setShowAddOdp] = useState(false);
 
-  // Forms
+  // Edit Modals state
+  const [editingOdp, setEditingOdp] = useState<any | null>(null);
+  const [editOdpForm, setEditOdpForm] = useState({ odcId: '', code: '', name: '' });
+
+  const [editingOdc, setEditingOdc] = useState<any | null>(null);
+  const [editOdcForm, setEditOdcForm] = useState({ regionId: '', code: '', name: '', description: '' });
+
+  const [editingRegion, setEditingRegion] = useState<any | null>(null);
+  const [editRegionForm, setEditRegionForm] = useState({ code: '', name: '', description: '' });
+
+  // Add Forms
   const [regionForm, setRegionForm] = useState({ code: '', name: '', description: '' });
   const [odcForm, setOdcForm] = useState({ regionId: '', code: '', name: '', description: '' });
   const [odpForm, setOdpForm] = useState({ odcId: '', code: '', name: '', totalPorts: 8 });
@@ -34,7 +55,7 @@ export const NetworkPage: React.FC = () => {
     queryFn: async () => (await api.get('/network/odps')).data.data
   });
 
-  // Mutations
+  // Create Mutations
   const createRegionMutation = useMutation({
     mutationFn: async (data: any) => api.post('/network/regions', data),
     onSuccess: () => {
@@ -62,6 +83,31 @@ export const NetworkPage: React.FC = () => {
     }
   });
 
+  // Update Mutations
+  const updateOdpMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => api.put(`/network/odps/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['odps'] });
+      setEditingOdp(null);
+    }
+  });
+
+  const updateOdcMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => api.put(`/network/odcs/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['odcs'] });
+      setEditingOdc(null);
+    }
+  });
+
+  const updateRegionMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: any }) => api.put(`/network/regions/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['regions'] });
+      setEditingRegion(null);
+    }
+  });
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -79,21 +125,21 @@ export const NetworkPage: React.FC = () => {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowAddRegion(true)}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Tambah Wilayah</span>
           </button>
           <button
             onClick={() => setShowAddOdc(true)}
-            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all"
+            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-all cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Tambah ODC</span>
           </button>
           <button
             onClick={() => setShowAddOdp(true)}
-            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition-all"
+            className="px-3.5 py-2 bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Tambah ODP Baru</span>
@@ -105,7 +151,7 @@ export const NetworkPage: React.FC = () => {
       <div className="flex border-b border-slate-200 gap-6 text-xs font-semibold text-slate-500">
         <button
           onClick={() => setActiveTab('odp')}
-          className={`pb-3 border-b-2 flex items-center gap-2 ${
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'odp' ? 'border-sky-600 text-sky-700 font-bold' : 'border-transparent hover:text-slate-800'
           }`}
         >
@@ -114,7 +160,7 @@ export const NetworkPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('odc')}
-          className={`pb-3 border-b-2 flex items-center gap-2 ${
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'odc' ? 'border-sky-600 text-sky-700 font-bold' : 'border-transparent hover:text-slate-800'
           }`}
         >
@@ -123,7 +169,7 @@ export const NetworkPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('regions')}
-          className={`pb-3 border-b-2 flex items-center gap-2 ${
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
             activeTab === 'regions' ? 'border-sky-600 text-sky-700 font-bold' : 'border-transparent hover:text-slate-800'
           }`}
         >
@@ -148,15 +194,34 @@ export const NetworkPage: React.FC = () => {
                       ODC: {odp.odc?.name} ({odp.odc?.region?.name})
                     </span>
                   </div>
-                  {odp.isFull ? (
-                    <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">
-                      PENUH
-                    </span>
-                  ) : (
-                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">
-                      TERSEDIA
-                    </span>
-                  )}
+
+                  <div className="flex items-center gap-2">
+                    {odp.isFull ? (
+                      <span className="px-2 py-0.5 bg-rose-100 text-rose-700 rounded-full text-[10px] font-bold">
+                        PENUH
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full text-[10px] font-bold">
+                        TERSEDIA
+                      </span>
+                    )}
+
+                    {/* Tombol Edit ODP */}
+                    <button
+                      onClick={() => {
+                        setEditingOdp(odp);
+                        setEditOdpForm({
+                          odcId: odp.odcId || odp.odc?.id || '',
+                          code: odp.code || '',
+                          name: odp.name || ''
+                        });
+                      }}
+                      title="Edit Titik ODP"
+                      className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-1.5 pt-2 border-t border-slate-100">
@@ -205,10 +270,31 @@ export const NetworkPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {odcs?.map((odc: any) => (
             <div key={odc.id} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-2">
-              <span className="font-mono text-xs font-bold text-sky-700 block">{odc.code}</span>
-              <h4 className="font-semibold text-slate-800 text-sm">{odc.name}</h4>
-              <p className="text-xs text-slate-500">Wilayah: {odc.region?.name}</p>
-              <div className="pt-2 text-xs font-semibold text-slate-700 flex items-center gap-1">
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="font-mono text-xs font-bold text-sky-700 block">{odc.code}</span>
+                  <h4 className="font-semibold text-slate-800 text-sm">{odc.name}</h4>
+                  <p className="text-xs text-slate-500">Wilayah: {odc.region?.name}</p>
+                </div>
+                {/* Tombol Edit ODC */}
+                <button
+                  onClick={() => {
+                    setEditingOdc(odc);
+                    setEditOdcForm({
+                      regionId: odc.regionId || odc.region?.id || '',
+                      code: odc.code || '',
+                      name: odc.name || '',
+                      description: odc.description || ''
+                    });
+                  }}
+                  title="Edit Kabinet ODC"
+                  className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="pt-2 text-xs font-semibold text-slate-700 flex items-center gap-1 border-t border-slate-100">
                 <Wifi className="h-3.5 w-3.5 text-sky-600" />
                 <span>{odc._count?.odps || 0} Titik ODP terhubung</span>
               </div>
@@ -222,15 +308,270 @@ export const NetworkPage: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {regions?.map((reg: any) => (
             <div key={reg.id} className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm space-y-2">
-              <span className="font-mono text-xs font-bold text-sky-700 block">{reg.code}</span>
-              <h4 className="font-semibold text-slate-800 text-sm">{reg.name}</h4>
-              <p className="text-xs text-slate-500">{reg.description || 'Tidak ada keterangan tambahan'}</p>
-              <div className="pt-2 text-xs font-semibold text-slate-700 flex items-center gap-1">
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="font-mono text-xs font-bold text-sky-700 block">{reg.code}</span>
+                  <h4 className="font-semibold text-slate-800 text-sm">{reg.name}</h4>
+                  <p className="text-xs text-slate-500">{reg.description || 'Tidak ada keterangan tambahan'}</p>
+                </div>
+                {/* Tombol Edit Wilayah */}
+                <button
+                  onClick={() => {
+                    setEditingRegion(reg);
+                    setEditRegionForm({
+                      code: reg.code || '',
+                      name: reg.name || '',
+                      description: reg.description || ''
+                    });
+                  }}
+                  title="Edit Wilayah Layanan"
+                  className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors cursor-pointer"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="pt-2 text-xs font-semibold text-slate-700 flex items-center gap-1 border-t border-slate-100">
                 <Server className="h-3.5 w-3.5 text-indigo-600" />
                 <span>{reg._count?.odcs || 0} ODC di wilayah ini</span>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* MODAL EDIT ODP */}
+      {editingOdp && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-sky-600" />
+                <span>Edit Titik ODP</span>
+              </h3>
+              <button onClick={() => setEditingOdp(null)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateOdpMutation.mutate({
+                  id: editingOdp.id,
+                  data: editOdpForm
+                });
+              }}
+              className="space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">ODC Induk</label>
+                <select
+                  required
+                  value={editOdpForm.odcId}
+                  onChange={(e) => setEditOdpForm({ ...editOdpForm, odcId: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  {odcs?.map((odc: any) => (
+                    <option key={odc.id} value={odc.id}>
+                      {odc.name} ({odc.code}) - {odc.region?.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Kode ODP</label>
+                <input
+                  type="text"
+                  required
+                  value={editOdpForm.code}
+                  onChange={(e) => setEditOdpForm({ ...editOdpForm, code: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama / Lokasi Titik ODP</label>
+                <input
+                  type="text"
+                  required
+                  value={editOdpForm.name}
+                  onChange={(e) => setEditOdpForm({ ...editOdpForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingOdp(null)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateOdpMutation.isPending}
+                  className="px-4 py-2 bg-sky-600 text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{updateOdpMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL EDIT ODC */}
+      {editingOdc && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-sky-600" />
+                <span>Edit Kabinet ODC</span>
+              </h3>
+              <button onClick={() => setEditingOdc(null)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateOdcMutation.mutate({
+                  id: editingOdc.id,
+                  data: editOdcForm
+                });
+              }}
+              className="space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Wilayah Layanan</label>
+                <select
+                  required
+                  value={editOdcForm.regionId}
+                  onChange={(e) => setEditOdcForm({ ...editOdcForm, regionId: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                >
+                  {regions?.map((r: any) => (
+                    <option key={r.id} value={r.id}>{r.name} ({r.code})</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Kode ODC</label>
+                <input
+                  type="text"
+                  required
+                  value={editOdcForm.code}
+                  onChange={(e) => setEditOdcForm({ ...editOdcForm, code: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama ODC</label>
+                <input
+                  type="text"
+                  required
+                  value={editOdcForm.name}
+                  onChange={(e) => setEditOdcForm({ ...editOdcForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Keterangan</label>
+                <input
+                  type="text"
+                  value={editOdcForm.description}
+                  onChange={(e) => setEditOdcForm({ ...editOdcForm, description: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingOdc(null)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateOdcMutation.isPending}
+                  className="px-4 py-2 bg-sky-600 text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{updateOdcMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL EDIT WILAYAH */}
+      {editingRegion && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+              <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-sky-600" />
+                <span>Edit Wilayah Layanan</span>
+              </h3>
+              <button onClick={() => setEditingRegion(null)} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateRegionMutation.mutate({
+                  id: editingRegion.id,
+                  data: editRegionForm
+                });
+              }}
+              className="space-y-3.5 text-xs"
+            >
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Kode Wilayah</label>
+                <input
+                  type="text"
+                  required
+                  value={editRegionForm.code}
+                  onChange={(e) => setEditRegionForm({ ...editRegionForm, code: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Nama Wilayah</label>
+                <input
+                  type="text"
+                  required
+                  value={editRegionForm.name}
+                  onChange={(e) => setEditRegionForm({ ...editRegionForm, name: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Keterangan</label>
+                <input
+                  type="text"
+                  value={editRegionForm.description}
+                  onChange={(e) => setEditRegionForm({ ...editRegionForm, description: e.target.value })}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                />
+              </div>
+              <div className="pt-2 flex justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setEditingRegion(null)}
+                  className="px-4 py-2 bg-slate-100 text-slate-700 rounded-xl font-semibold"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateRegionMutation.isPending}
+                  className="px-4 py-2 bg-sky-600 text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>{updateRegionMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
@@ -249,17 +590,17 @@ export const NetworkPage: React.FC = () => {
               }}
               className="space-y-3 text-xs"
             >
-              {/* Dropdown Filter Wilayah */}
+              {/* Dropdown Filter Wilayah untuk Menyortir ODC */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1.5">
                   <MapPin className="h-3.5 w-3.5 text-sky-600" />
-                  <span>Pilih Wilayah Layanan (Filter)</span>
+                  <span>Filter Wilayah Layanan (Opsional)</span>
                 </label>
                 <select
                   value={selectedRegionForOdp}
                   onChange={(e) => {
                     setSelectedRegionForOdp(e.target.value);
-                    setOdpForm((prev) => ({ ...prev, odcId: '' })); // reset ODC selection when region changes
+                    setOdpForm({ ...odpForm, odcId: '' });
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                 >
@@ -484,4 +825,3 @@ export const NetworkPage: React.FC = () => {
     </div>
   );
 };
-
