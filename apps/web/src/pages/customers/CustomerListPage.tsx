@@ -148,7 +148,7 @@ export const CustomerListPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-3">
         <div className="flex-1 relative">
           <Search className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
           <input
@@ -177,20 +177,20 @@ export const CustomerListPage: React.FC = () => {
       </div>
 
       {/* Customer Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">No. Pelanggan</th>
-                <th className="py-3 px-4">Nama Pelanggan</th>
-                <th className="py-3 px-4">Paket & Layanan</th>
-                <th className="py-3 px-4">ODP & Port</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3.5 px-4">No. Pelanggan</th>
+                <th className="py-3.5 px-4">Nama Pelanggan</th>
+                <th className="py-3.5 px-4">Paket & Layanan</th>
+                <th className="py-3.5 px-4">ODP & Port</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/80">
               {isLoading ? (
                 <tr>
                   <td colSpan={6} className="py-8 text-center text-slate-400">
@@ -199,26 +199,26 @@ export const CustomerListPage: React.FC = () => {
                 </tr>
               ) : data?.data && data.data.length > 0 ? (
                 data.data.map((c: any) => (
-                  <tr key={c.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-semibold text-sky-700">{c.customerNumber}</td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800 text-sm">{c.fullName}</div>
-                      <div className="flex items-center gap-3 text-slate-500 text-[11px] mt-0.5">
+                  <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-4 font-mono font-semibold text-sky-700 text-sm">{c.customerNumber}</td>
+                    <td className="py-4 px-4">
+                      <div className="font-semibold text-slate-900 text-sm">{c.fullName}</div>
+                      <div className="flex items-center gap-3 text-slate-500 text-xs mt-1">
                         <span className="flex items-center gap-1 font-mono">
-                          <Phone className="h-3 w-3 text-slate-400" />
+                          <Phone className="h-3.5 w-3.5 text-slate-400" />
                           <span>{c.phone}</span>
                         </span>
                         <span className="flex items-center gap-1 truncate max-w-xs" title={c.installationAddress}>
-                          <MapPin className="h-3 w-3 text-slate-400 flex-shrink-0" />
+                          <MapPin className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
                           <span>{c.installationAddress}</span>
                         </span>
                       </div>
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-4 px-4">
                       {c.activeService ? (
                         <div>
-                          <div className="font-medium text-slate-800">{c.activeService.packageName}</div>
-                          <div className="text-[11px] text-slate-500">
+                          <div className="font-semibold text-slate-800 text-sm">{c.activeService.packageName}</div>
+                          <div className="text-xs text-slate-500 mt-0.5">
                             {c.activeService.speedMbps} Mbps • Rp {c.activeService.monthlyFee.toLocaleString('id-ID')}/bln
                           </div>
                         </div>
@@ -226,26 +226,26 @@ export const CustomerListPage: React.FC = () => {
                         <span className="text-slate-400">-</span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-4 px-4">
                       {c.activeService?.odpCode ? (
-                        <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-700">
-                          <Wifi className="h-3.5 w-3.5 text-sky-600" />
+                        <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-700">
+                          <Wifi className="h-4 w-4 text-sky-600" />
                           <span>
                             {c.activeService.odpCode} (Port {c.activeService.portNumber})
                           </span>
                         </div>
                       ) : (
-                        <span className="text-slate-400 italic">Belum terhubung ODP</span>
+                        <span className="text-slate-400 italic text-xs">Belum terhubung ODP</span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4">{getStatusBadge(c.status)}</td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-4 px-4">{getStatusBadge(c.status)}</td>
+                    <td className="py-4 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         {/* Tombol Edit Pelanggan */}
                         <button
                           onClick={() => openEditModal(c)}
                           title="Edit Data Pelanggan"
-                          className="px-2.5 py-1 text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                          className="px-3 py-1.5 text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
                         >
                           <Pencil className="h-3 w-3" />
                           <span>Edit</span>
@@ -253,7 +253,7 @@ export const CustomerListPage: React.FC = () => {
 
                         <button
                           onClick={() => setActiveCustomerForAction(c)}
-                          className="px-2.5 py-1 text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-lg text-xs font-medium transition-all cursor-pointer"
+                          className="px-3 py-1.5 text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         >
                           Kelola Status
                         </button>

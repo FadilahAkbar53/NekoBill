@@ -145,7 +145,7 @@ export const DashboardPage: React.FC = () => {
       {/* Network & ODP Utilization + Recent Payments */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Network & ODP Stats */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-4">
+        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
               <Network className="h-4 w-4 text-sky-600" />
@@ -183,7 +183,7 @@ export const DashboardPage: React.FC = () => {
         </div>
 
         {/* Recent Payments Table */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-4">
+        <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
               <CreditCard className="h-4 w-4 text-emerald-600" />
@@ -194,30 +194,30 @@ export const DashboardPage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider">
+          <div className="overflow-x-auto border border-slate-200 rounded-xl overflow-hidden">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
                 <tr>
-                  <th className="py-2.5 px-3">No Kuitansi</th>
-                  <th className="py-2.5 px-3">Pelanggan</th>
-                  <th className="py-2.5 px-3">Metode</th>
-                  <th className="py-2.5 px-3 text-right">Nominal</th>
-                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-3 px-3.5">No Kuitansi</th>
+                  <th className="py-3 px-3.5">Pelanggan</th>
+                  <th className="py-3 px-3.5">Metode</th>
+                  <th className="py-3 px-3.5 text-right">Nominal</th>
+                  <th className="py-3 px-3.5">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200/80">
                 {data?.recentPayments && data.recentPayments.length > 0 ? (
                   data.recentPayments.map((p: any) => (
-                    <tr key={p.id} className="hover:bg-slate-50/60">
-                      <td className="py-3 px-3 font-mono font-semibold text-sky-700">{p.receiptNumber}</td>
-                      <td className="py-3 px-3">
-                        <div className="font-semibold text-slate-800">{p.customer.fullName}</div>
-                        <div className="text-[10px] text-slate-400 font-mono">{p.customer.customerNumber}</div>
+                    <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="py-3.5 px-3.5 font-mono font-semibold text-sky-700 text-sm">{p.receiptNumber}</td>
+                      <td className="py-3.5 px-3.5">
+                        <div className="font-semibold text-slate-900 text-sm">{p.customer.fullName}</div>
+                        <div className="text-xs text-slate-500 font-mono mt-0.5">{p.customer.customerNumber}</div>
                       </td>
-                      <td className="py-3 px-3 text-slate-600">{p.methodName}</td>
-                      <td className="py-3 px-3 text-right font-bold text-slate-900">{formatRupiah(p.amount)}</td>
-                      <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800">
+                      <td className="py-3.5 px-3.5 text-slate-700 text-sm">{p.methodName}</td>
+                      <td className="py-3.5 px-3.5 text-right font-bold text-slate-900 text-sm">{formatRupiah(p.amount)}</td>
+                      <td className="py-3.5 px-3.5">
+                        <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                           {p.status}
                         </span>
                       </td>

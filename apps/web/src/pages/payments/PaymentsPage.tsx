@@ -119,63 +119,63 @@ export const PaymentsPage: React.FC = () => {
       </div>
 
       {/* Payment Logs Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-100 flex justify-between items-center">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-white">
           <h3 className="font-bold text-slate-800 text-sm">Riwayat & Log Pembayaran ISP</h3>
-          <span className="text-xs text-slate-400">Prinsip Keuangan: Append-Only (Tidak dapat di-delete)</span>
+          <span className="text-xs text-slate-500">Prinsip Keuangan: Append-Only (Tidak dapat di-delete)</span>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">No. Kuitansi</th>
-                <th className="py-3 px-4">Pelanggan</th>
-                <th className="py-3 px-4">Metode Bayar</th>
-                <th className="py-3 px-4 text-right">Nominal</th>
-                <th className="py-3 px-4">Tanggal Bayar</th>
-                <th className="py-3 px-4">Status Transaksi</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3.5 px-4">No. Kuitansi</th>
+                <th className="py-3.5 px-4">Pelanggan</th>
+                <th className="py-3.5 px-4">Metode Bayar</th>
+                <th className="py-3.5 px-4 text-right">Nominal</th>
+                <th className="py-3.5 px-4">Tanggal Bayar</th>
+                <th className="py-3.5 px-4">Status Transaksi</th>
+                <th className="py-3.5 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/80">
               {isLoading ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">Memuat log pembayaran...</td>
                 </tr>
               ) : logsData?.data && logsData.data.length > 0 ? (
                 logsData.data.map((pay: any) => (
-                  <tr key={pay.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-semibold text-emerald-700">{pay.receiptNumber}</td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800">{pay.customer.fullName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">{pay.customer.customerNumber}</div>
+                  <tr key={pay.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-4 font-mono font-semibold text-emerald-700 text-sm">{pay.receiptNumber}</td>
+                    <td className="py-4 px-4">
+                      <div className="font-semibold text-slate-900 text-sm">{pay.customer.fullName}</div>
+                      <div className="text-xs text-slate-500 font-mono mt-0.5">{pay.customer.customerNumber}</div>
                     </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-800">{pay.methodName}</div>
-                      <span className="text-[10px] text-slate-400 font-mono">{pay.methodType}</span>
+                    <td className="py-4 px-4">
+                      <div className="font-semibold text-slate-800 text-sm">{pay.methodName}</div>
+                      <span className="text-xs text-slate-500 font-mono">{pay.methodType}</span>
                     </td>
-                    <td className="py-3.5 px-4 text-right font-bold text-slate-900">{formatRupiah(pay.amount)}</td>
-                    <td className="py-3.5 px-4 text-slate-500">{new Date(pay.paidAt).toLocaleString('id-ID')}</td>
-                    <td className="py-3.5 px-4">
+                    <td className="py-4 px-4 text-right font-bold text-slate-900 text-sm">{formatRupiah(pay.amount)}</td>
+                    <td className="py-4 px-4 text-slate-600 text-sm">{new Date(pay.paidAt).toLocaleString('id-ID')}</td>
+                    <td className="py-4 px-4">
                       {pay.isVoided ? (
-                        <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 rounded-full text-xs font-semibold">
+                        <span className="px-3 py-1 bg-rose-100 text-rose-800 rounded-full text-xs font-semibold">
                           VOID (Dibatalkan)
                         </span>
                       ) : (
-                        <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold">
+                        <span className="px-3 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold">
                           Terkonfirmasi
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-4 px-4 text-right">
                       {!pay.isVoided && (
                         <button
                           onClick={() => {
                             setSelectedPaymentForVoid(pay);
                             setShowVoidModal(true);
                           }}
-                          className="px-2.5 py-1 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold transition-all"
+                          className="px-3 py-1.5 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
                         >
                           Batalkan (Void)
                         </button>

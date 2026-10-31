@@ -52,17 +52,17 @@ export const BillingPage: React.FC = () => {
   const getStatusBadge = (status: InvoiceStatus) => {
     switch (status) {
       case InvoiceStatus.PAID:
-        return <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold">Lunas</span>;
+        return <span className="px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-full text-xs font-semibold">Lunas</span>;
       case InvoiceStatus.ISSUED:
-        return <span className="px-2.5 py-0.5 bg-sky-100 text-sky-800 rounded-full text-xs font-semibold">Terbit</span>;
+        return <span className="px-2.5 py-1 bg-sky-100 text-sky-800 rounded-full text-xs font-semibold">Terbit</span>;
       case InvoiceStatus.PARTIALLY_PAID:
-        return <span className="px-2.5 py-0.5 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold">Sebagian</span>;
+        return <span className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold">Sebagian</span>;
       case InvoiceStatus.OVERDUE:
-        return <span className="px-2.5 py-0.5 bg-rose-100 text-rose-800 rounded-full text-xs font-semibold">Jatuh Tempo</span>;
+        return <span className="px-2.5 py-1 bg-rose-100 text-rose-800 rounded-full text-xs font-semibold">Jatuh Tempo</span>;
       case InvoiceStatus.VOID:
-        return <span className="px-2.5 py-0.5 bg-slate-200 text-slate-700 rounded-full text-xs font-semibold">Batal (Void)</span>;
+        return <span className="px-2.5 py-1 bg-slate-200 text-slate-700 rounded-full text-xs font-semibold">Batal (Void)</span>;
       default:
-        return <span className="px-2.5 py-0.5 bg-slate-100 text-slate-700 rounded-full text-xs font-semibold">{status}</span>;
+        return <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-full text-xs font-semibold">{status}</span>;
     }
   };
 
@@ -93,7 +93,7 @@ export const BillingPage: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col sm:flex-row gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col sm:flex-row gap-3">
         <div className="flex-1 relative">
           <Search className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
           <input
@@ -122,43 +122,43 @@ export const BillingPage: React.FC = () => {
       </div>
 
       {/* Invoices Table */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider border-b border-slate-100">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
               <tr>
-                <th className="py-3 px-4">No. Invoice</th>
-                <th className="py-3 px-4">Pelanggan</th>
-                <th className="py-3 px-4">Periode</th>
-                <th className="py-3 px-4 text-right">Total Tagihan</th>
-                <th className="py-3 px-4 text-right">Sisa Tagihan</th>
-                <th className="py-3 px-4">Jatuh Tempo</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Aksi</th>
+                <th className="py-3.5 px-4">No. Invoice</th>
+                <th className="py-3.5 px-4">Pelanggan</th>
+                <th className="py-3.5 px-4">Periode</th>
+                <th className="py-3.5 px-4 text-right">Total Tagihan</th>
+                <th className="py-3.5 px-4 text-right">Sisa Tagihan</th>
+                <th className="py-3.5 px-4">Jatuh Tempo</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/80">
               {isLoading ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">Memuat tagihan...</td>
                 </tr>
               ) : data?.data && data.data.length > 0 ? (
                 data.data.map((inv: any) => (
-                  <tr key={inv.id} className="hover:bg-slate-50/70 transition-colors">
-                    <td className="py-3.5 px-4 font-mono font-semibold text-sky-700">{inv.invoiceNumber}</td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-800">{inv.customer.fullName}</div>
-                      <div className="text-[10px] text-slate-400 font-mono">{inv.customer.customerNumber}</div>
+                  <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
+                    <td className="py-4 px-4 font-mono font-semibold text-sky-700 text-sm">{inv.invoiceNumber}</td>
+                    <td className="py-4 px-4">
+                      <div className="font-semibold text-slate-900 text-sm">{inv.customer.fullName}</div>
+                      <div className="text-xs text-slate-500 font-mono mt-0.5">{inv.customer.customerNumber}</div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono font-medium text-slate-600">{inv.billingPeriod}</td>
-                    <td className="py-3.5 px-4 text-right font-bold text-slate-800">{formatRupiah(inv.totalAmount)}</td>
-                    <td className="py-3.5 px-4 text-right font-bold text-rose-600">{formatRupiah(inv.remainingAmount)}</td>
-                    <td className="py-3.5 px-4 text-slate-500">{new Date(inv.dueDate).toLocaleDateString('id-ID')}</td>
-                    <td className="py-3.5 px-4">{getStatusBadge(inv.status)}</td>
-                    <td className="py-3.5 px-4 text-right">
+                    <td className="py-4 px-4 font-mono font-medium text-slate-700 text-sm">{inv.billingPeriod}</td>
+                    <td className="py-4 px-4 text-right font-bold text-slate-900 text-sm">{formatRupiah(inv.totalAmount)}</td>
+                    <td className="py-4 px-4 text-right font-bold text-rose-600 text-sm">{formatRupiah(inv.remainingAmount)}</td>
+                    <td className="py-4 px-4 text-slate-600 text-sm">{new Date(inv.dueDate).toLocaleDateString('id-ID')}</td>
+                    <td className="py-4 px-4">{getStatusBadge(inv.status)}</td>
+                    <td className="py-4 px-4 text-right">
                       <button
                         onClick={() => setSelectedInvoiceForDetail(inv)}
-                        className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-all"
+                        className="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-all"
                         title="Lihat Detail Invoice"
                       >
                         <Eye className="h-4 w-4" />

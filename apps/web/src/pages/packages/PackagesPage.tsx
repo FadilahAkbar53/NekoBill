@@ -117,11 +117,10 @@ export const PackagesPage: React.FC = () => {
           packages.map((pkg: any) => (
             <div
               key={pkg.id}
-              className={`bg-white rounded-2xl p-6 border-2 transition-all flex flex-col justify-between space-y-5 ${
-                pkg.isActive
-                  ? 'border-slate-200 shadow-sm hover:border-sky-400'
-                  : 'border-slate-300 bg-slate-50/70 opacity-80'
-              }`}
+              className={`bg-white rounded-2xl p-6 border-2 transition-all flex flex-col justify-between space-y-5 ${pkg.isActive
+                ? 'border-slate-200 shadow-sm hover:border-sky-400'
+                : 'border-slate-300 bg-slate-50/70 opacity-80'
+                }`}
             >
               {/* Card Top: Badges, Edit Button & Title */}
               <div className="space-y-3">
@@ -131,6 +130,16 @@ export const PackagesPage: React.FC = () => {
                   </span>
 
                   <div className="flex items-center gap-2">
+                    {/* Tombol Icon Edit di Header Card */}
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(pkg)}
+                      title="Edit Paket Layanan"
+                      className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg border border-transparent hover:border-sky-200 transition-colors cursor-pointer"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+
                     {/* High Contrast Active Badge */}
                     {pkg.isActive ? (
                       <span className="px-2.5 py-1 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 shadow-xs">
@@ -142,16 +151,6 @@ export const PackagesPage: React.FC = () => {
                         NONAKTIF
                       </span>
                     )}
-
-                    {/* Tombol Icon Edit di Header Card */}
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(pkg)}
-                      title="Edit Paket Layanan"
-                      className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg border border-transparent hover:border-sky-200 transition-colors cursor-pointer"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </button>
                   </div>
                 </div>
 
@@ -195,16 +194,6 @@ export const PackagesPage: React.FC = () => {
 
                 {/* Right controls: Edit Icon + Modern Slide Switch */}
                 <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => openEditModal(pkg)}
-                    title="Edit Paket Ini"
-                    className="p-1.5 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg border border-slate-200 hover:border-sky-300 transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                    <span className="text-[11px] font-semibold hidden sm:inline">Edit</span>
-                  </button>
-
                   <div className="flex items-center gap-2">
                     <span className={`text-xs font-bold ${pkg.isActive ? 'text-emerald-700' : 'text-slate-500'}`}>
                       {pkg.isActive ? 'Aktif' : 'Nonaktif'}
@@ -215,14 +204,12 @@ export const PackagesPage: React.FC = () => {
                       aria-checked={pkg.isActive}
                       title={pkg.isActive ? 'Klik untuk menonaktifkan paket' : 'Klik untuk mengaktifkan paket'}
                       onClick={() => toggleStatusMutation.mutate({ id: pkg.id, isActive: !pkg.isActive })}
-                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-600 focus:ring-offset-2 ${
-                        pkg.isActive ? 'bg-emerald-600' : 'bg-slate-300'
-                      }`}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-600 focus:ring-offset-2 ${pkg.isActive ? 'bg-emerald-600' : 'bg-slate-300'
+                        }`}
                     >
                       <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
-                          pkg.isActive ? 'translate-x-5' : 'translate-x-0'
-                        }`}
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${pkg.isActive ? 'translate-x-5' : 'translate-x-0'
+                          }`}
                       />
                     </button>
                   </div>
