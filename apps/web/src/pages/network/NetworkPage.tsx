@@ -16,6 +16,7 @@ export const NetworkPage: React.FC = () => {
   const [regionForm, setRegionForm] = useState({ code: '', name: '', description: '' });
   const [odcForm, setOdcForm] = useState({ regionId: '', code: '', name: '', description: '' });
   const [odpForm, setOdpForm] = useState({ odcId: '', code: '', name: '', totalPorts: 8 });
+  const [selectedRegionForOdp, setSelectedRegionForOdp] = useState<string>('');
 
   // Queries
   const { data: regions } = useQuery({
@@ -248,19 +249,64 @@ export const NetworkPage: React.FC = () => {
               }}
               className="space-y-3 text-xs"
             >
+              {/* Dropdown Filter Wilayah */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Pilih ODC Induk</label>
+                <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-sky-600" />
+                  <span>Pilih Wilayah Layanan (Filter)</span>
+                </label>
+                <select
+                  value={selectedRegionForOdp}
+                  onChange={(e) => {
+                    setSelectedRegionForOdp(e.target.value);
+                    setOdpForm((prev) => ({ ...prev, odcId: '' })); // reset ODC selection when region changes
+                  }}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                >
+                  <option value="">-- Semua Wilayah Layanan --</option>
+                  {regions?.map((r: any) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name} ({r.code})
+                    </option>
+                  ))}
+                </select>
+                <span className="text-[11px] text-slate-400 mt-0.5 block">
+                  Pilih wilayah untuk menyortir ODC terkait secara instan
+                </span>
+              </div>
+
+              {/* Dropdown Pilih ODC Induk */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+                  <Server className="h-3.5 w-3.5 text-indigo-600" />
+                  <span>Pilih ODC Induk <span className="text-rose-500">*</span></span>
+                </label>
                 <select
                   required
                   value={odpForm.odcId}
                   onChange={(e) => setOdpForm({ ...odpForm, odcId: e.target.value })}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                 >
-                  <option value="">-- Pilih ODC --</option>
-                  {odcs?.map((odc: any) => (
-                    <option key={odc.id} value={odc.id}>{odc.name} ({odc.code})</option>
+                  <option value="">
+                    {selectedRegionForOdp
+                      ? '-- Pilih ODC di Wilayah Ini --'
+                      : '-- Pilih ODC Induk --'}
+                  </option>
+                  {(selectedRegionForOdp
+                    ? odcs?.filter((o: any) => o.regionId === selectedRegionForOdp)
+                    : odcs
+                  )?.map((odc: any) => (
+                    <option key={odc.id} value={odc.id}>
+                      {odc.name} ({odc.code}) - {odc.region?.name}
+                    </option>
                   ))}
                 </select>
+                {selectedRegionForOdp &&
+                  odcs?.filter((o: any) => o.regionId === selectedRegionForOdp).length === 0 && (
+                    <span className="text-[11px] text-amber-600 mt-1 block">
+                      ⚠️ Belum ada ODC yang terdaftar di wilayah ini.
+                    </span>
+                  )}
               </div>
               <div>
                 <label className="block font-bold text-slate-700 mb-1">Kode ODP (Unik)</label>

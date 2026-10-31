@@ -13,3 +13,4 @@ router.get('/profile', (req, res, next) => controller.getProfile(req, res, next)
 router.put('/profile', (req, res, next) => controller.updateProfile(req, res, next));
 
 export const tenantRoutes = router;
+

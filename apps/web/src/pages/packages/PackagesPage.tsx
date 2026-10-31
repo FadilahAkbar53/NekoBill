@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Package, Plus, CheckCircle, XCircle, Wifi } from 'lucide-react';
+import { Package, Plus, Wifi, Zap } from 'lucide-react';
 import { ServiceType } from '@isp/shared';
 
 export const PackagesPage: React.FC = () => {
@@ -62,7 +62,7 @@ export const PackagesPage: React.FC = () => {
             <Package className="h-5 w-5 text-sky-600" />
             <span>Paket Layanan Internet ISP</span>
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             Daftar paket internet, kecepatan bandwidth, dan tarif bulanan resmi.
           </p>
         </div>
@@ -76,62 +76,106 @@ export const PackagesPage: React.FC = () => {
       </div>
 
       {/* Packages Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
         {isLoading ? (
-          <div className="col-span-full py-12 text-center text-xs text-slate-400">Memuat paket...</div>
+          <div className="col-span-full py-12 text-center text-xs text-slate-500 font-medium">
+            Memuat paket layanan...
+          </div>
         ) : packages && packages.length > 0 ? (
           packages.map((pkg: any) => (
             <div
               key={pkg.id}
-              className={`bg-white rounded-2xl p-6 border transition-all space-y-4 ${
-                pkg.isActive ? 'border-slate-100 shadow-sm' : 'border-slate-200 bg-slate-50/50 opacity-75'
+              className={`bg-white rounded-2xl p-6 border-2 transition-all flex flex-col justify-between space-y-5 ${
+                pkg.isActive
+                  ? 'border-slate-200 shadow-sm hover:border-sky-400'
+                  : 'border-slate-300 bg-slate-50/70 opacity-80'
               }`}
             >
-              <div className="flex items-start justify-between">
-                <div>
-                  <span className="text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 bg-sky-50 text-sky-700 rounded-md">
+              {/* Card Top: Badges & Title */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-extrabold tracking-wider uppercase px-2.5 py-1 bg-slate-900 text-white rounded-lg shadow-xs">
                     {pkg.serviceType}
                   </span>
-                  <h3 className="font-bold text-slate-900 text-base mt-2">{pkg.name}</h3>
+
+                  {/* High Contrast Active Badge */}
+                  {pkg.isActive ? (
+                    <span className="px-2.5 py-1 bg-emerald-100 text-emerald-900 border border-emerald-300 rounded-full text-[11px] font-extrabold flex items-center gap-1.5 shadow-xs">
+                      <span className="h-2 w-2 rounded-full bg-emerald-600 animate-pulse" />
+                      <span>AKTIF</span>
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-1 bg-slate-200 text-slate-700 border border-slate-300 rounded-full text-[11px] font-bold">
+                      NONAKTIF
+                    </span>
+                  )}
                 </div>
-                <div className="h-10 w-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
-                  <Wifi className="h-5 w-5" />
+
+                <div className="flex items-start justify-between gap-2 pt-1">
+                  <h3 className="font-extrabold text-slate-900 text-lg leading-snug">
+                    {pkg.name}
+                  </h3>
+                  <div className="h-9 w-9 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center font-bold flex-shrink-0">
+                    <Wifi className="h-5 w-5" />
+                  </div>
                 </div>
+
+                {/* Price Display */}
+                <div>
+                  <div className="text-3xl font-black text-slate-950 tracking-tight">
+                    {formatRupiah(pkg.monthlyFee)}
+                    <span className="text-xs font-semibold text-slate-500"> / bulan</span>
+                  </div>
+                  <div className="mt-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-sky-50 text-sky-900 border border-sky-300 rounded-lg text-xs font-bold">
+                      <Zap className="h-3.5 w-3.5 text-sky-600 fill-sky-600" />
+                      <span>Kecepatan Hingga {pkg.speedMbps} Mbps</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <p className="text-xs text-slate-700 font-medium leading-relaxed pt-1">
+                  {pkg.description || 'Koneksi fiber optik tanpa kuota (unlimited dedicated).'}
+                </p>
               </div>
 
-              <div>
-                <div className="text-2xl font-black text-slate-900">
-                  {formatRupiah(pkg.monthlyFee)}
-                  <span className="text-xs font-normal text-slate-500"> / bulan</span>
+              {/* Card Footer: Installation Fee & Slide Switch Toggle */}
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between text-xs">
+                <div>
+                  <span className="text-[11px] text-slate-500 block">Biaya Pasang:</span>
+                  <span className="font-bold text-slate-900">
+                    {formatRupiah(pkg.installationFeeDefault)}
+                  </span>
                 </div>
-                <div className="text-xs font-semibold text-sky-700 mt-1">
-                  Kecepatan Hingga {pkg.speedMbps} Mbps
+
+                {/* Modern Slide Switch Toggle */}
+                <div className="flex items-center gap-2.5">
+                  <span className={`text-xs font-bold ${pkg.isActive ? 'text-emerald-700' : 'text-slate-500'}`}>
+                    {pkg.isActive ? 'Aktif' : 'Nonaktif'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={pkg.isActive}
+                    title={pkg.isActive ? 'Klik untuk menonaktifkan paket' : 'Klik untuk mengaktifkan paket'}
+                    onClick={() => toggleStatusMutation.mutate({ id: pkg.id, isActive: !pkg.isActive })}
+                    className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-600 focus:ring-offset-2 ${
+                      pkg.isActive ? 'bg-emerald-600' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                        pkg.isActive ? 'translate-x-5' : 'translate-x-0'
+                      }`}
+                    />
+                  </button>
                 </div>
-              </div>
-
-              <p className="text-xs text-slate-500 line-clamp-2">
-                {pkg.description || 'Koneksi fiber optik tanpa kuota (unlimited).'}
-              </p>
-
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                <span className="text-slate-500">
-                  Biaya Pasang: {formatRupiah(pkg.installationFeeDefault)}
-                </span>
-                <button
-                  onClick={() => toggleStatusMutation.mutate({ id: pkg.id, isActive: !pkg.isActive })}
-                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
-                    pkg.isActive
-                      ? 'bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-600'
-                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
-                  }`}
-                >
-                  {pkg.isActive ? 'Nonaktifkan' : 'Aktifkan'}
-                </button>
               </div>
             </div>
           ))
         ) : (
-          <div className="col-span-full py-12 text-center text-xs text-slate-400">
+          <div className="col-span-full py-12 text-center text-xs text-slate-500 font-medium">
             Belum ada paket layanan.
           </div>
         )}
@@ -246,4 +290,3 @@ export const PackagesPage: React.FC = () => {
     </div>
   );
 };
-
