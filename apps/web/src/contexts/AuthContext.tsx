@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { api } from '../lib/api';
 import { UserRoleType, StaffSubRole, CustomerStatus } from '@isp/shared';
 
@@ -37,6 +37,8 @@ interface CustomerUser {
 
 interface AuthContextType {
   token: string | null;
+  staffToken: string | null;
+  customerToken: string | null;
   authType: 'staff' | 'customer' | null;
   staffUser: StaffUser | null;
   customerUser: CustomerUser | null;
@@ -44,23 +46,32 @@ interface AuthContextType {
   loginStaff: (data: any) => Promise<void>;
   loginCustomer: (data: any) => Promise<void>;
   logout: () => void;
+  logoutCustomer: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [token, setToken] = useState<string | null>(() => localStorage.getItem('isp_auth_token'));
-  const [authType, setAuthType] = useState<'staff' | 'customer' | null>(
-    () => (localStorage.getItem('isp_auth_type') as any) || null
+  const [staffToken, setStaffToken] = useState<string | null>(
+    () => localStorage.getItem('isp_staff_token') || localStorage.getItem('isp_auth_token')
   );
+  const [customerToken, setCustomerToken] = useState<string | null>(
+    () => localStorage.getItem('isp_customer_token')
+  );
+  const [authType, setAuthType] = useState<'staff' | 'customer' | null>(
+    () => (localStorage.getItem('isp_auth_type') as any) || (localStorage.getItem('isp_staff_token') ? 'staff' : null)
+  );
+
   const [staffUser, setStaffUser] = useState<StaffUser | null>(() => {
-    const saved = localStorage.getItem('isp_user_data');
+    const saved = localStorage.getItem('isp_staff_data') || localStorage.getItem('isp_user_data');
     return saved ? JSON.parse(saved) : null;
   });
+
   const [customerUser, setCustomerUser] = useState<CustomerUser | null>(() => {
     const saved = localStorage.getItem('isp_customer_data');
     return saved ? JSON.parse(saved) : null;
   });
+
   const [isLoading, setIsLoading] = useState(false);
 
   const loginStaff = async (payload: { tenantCode: string; email: string; password: string }) => {
@@ -68,12 +79,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.post('/auth/login/staff', payload);
       const { token: receivedToken, user } = res.data;
-      setToken(receivedToken);
+      setStaffToken(receivedToken);
       setAuthType('staff');
       setStaffUser(user);
-      localStorage.setItem('isp_auth_token', receivedToken);
+      localStorage.setItem('isp_staff_token', receivedToken);
+      localStorage.setItem('isp_auth_token', receivedToken); // backward compatibility
       localStorage.setItem('isp_auth_type', 'staff');
-      localStorage.setItem('isp_user_data', JSON.stringify(user));
+      localStorage.setItem('isp_staff_data', JSON.stringify(user));
     } finally {
       setIsLoading(false);
     }
@@ -84,11 +96,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const res = await api.post('/auth/login/customer', payload);
       const { token: receivedToken, customer } = res.data;
-      setToken(receivedToken);
-      setAuthType('customer');
+      setCustomerToken(receivedToken);
       setCustomerUser(customer);
-      localStorage.setItem('isp_auth_token', receivedToken);
-      localStorage.setItem('isp_auth_type', 'customer');
+      localStorage.setItem('isp_customer_token', receivedToken);
       localStorage.setItem('isp_customer_data', JSON.stringify(customer));
     } finally {
       setIsLoading(false);
@@ -96,13 +106,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = () => {
-    setToken(null);
-    setAuthType(null);
+    setStaffToken(null);
     setStaffUser(null);
-    setCustomerUser(null);
+    localStorage.removeItem('isp_staff_token');
     localStorage.removeItem('isp_auth_token');
-    localStorage.removeItem('isp_auth_type');
-    localStorage.removeItem('isp_user_data');
+    localStorage.removeItem('isp_staff_data');
+    window.location.href = '/login';
+  };
+
+  const logoutCustomer = () => {
+    setCustomerToken(null);
+    setCustomerUser(null);
+    localStorage.removeItem('isp_customer_token');
     localStorage.removeItem('isp_customer_data');
     window.location.href = '/login';
   };
@@ -110,14 +125,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   return (
     <AuthContext.Provider
       value={{
-        token,
-        authType,
+        token: staffToken,
+        staffToken,
+        customerToken,
+        authType: staffToken ? 'staff' : customerToken ? 'customer' : null,
         staffUser,
         customerUser,
         isLoading,
         loginStaff,
         loginCustomer,
-        logout
+        logout,
+        logoutCustomer
       }}
     >
       {children}

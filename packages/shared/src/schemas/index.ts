@@ -137,3 +137,4 @@ export const billingCycleConfigSchema = z.object({
   penaltyAmount: z.number().min(0).default(0),
   taxPercentage: z.number().min(0).max(100).default(0)
 });
+

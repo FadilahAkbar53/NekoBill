@@ -553,3 +553,4 @@ model ConsentRecord {
   @@index([tenantId, customerId])
   @@map("consent_records")
 }
+

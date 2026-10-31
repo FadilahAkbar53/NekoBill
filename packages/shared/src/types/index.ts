@@ -209,3 +209,4 @@ export interface DashboardSummary {
   totalPortCapacity: number;
   usedPortCapacity: number;
 }
+

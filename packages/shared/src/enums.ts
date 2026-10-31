@@ -86,3 +86,4 @@ export enum AuditAction {
   STATUS_CHANGE = 'STATUS_CHANGE',
   LOGIN = 'LOGIN'
 }
+

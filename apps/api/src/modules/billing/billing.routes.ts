@@ -17,3 +17,4 @@ router.get('/', (req, res, next) => controller.getInvoices(req, res, next));
 router.get('/:id', (req, res, next) => controller.getInvoiceById(req, res, next));
 
 export const billingRoutes = router;
+

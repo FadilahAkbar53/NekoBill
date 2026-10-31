@@ -67,7 +67,7 @@ Atau jalankan secara terpisah:
 # Terminal 1: Backend API (http://localhost:5000)
 pnpm dev:api
 
-# Terminal 2: Frontend Web (http://localhost:5173)
+# Terminal 2: Frontend Web (http://localhost:5175)
 pnpm dev:web
 ```
 
@@ -90,3 +90,4 @@ pnpm dev:web
 2. **Snapshot Tarif**: Invoice mengunci salinan harga paket saat terbit sehingga perubahan tarif di kemudian hari tidak merusak riwayat transaksi lama.
 3. **Penangguhan Isolir**: Pelanggan berstatus `Terisolir` tidak akan dibuatkan invoice baru pada siklus bulanan sampai tunggakan diselesaikan dan layanan diaktifkan kembali.
 4. **Append-Only Payment**: Data pembayaran terkonfirmasi tidak dapat di-`DELETE`. Koreksi dilakukan melalui mekanisme `VOID` dengan menyertakan alasan pembatalan dan tercatat di audit trail.
+

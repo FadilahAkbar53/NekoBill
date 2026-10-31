@@ -14,3 +14,4 @@ router.post('/register/tenant', (req, res, next) => controller.registerTenant(re
 router.get('/me', requireStaffAuth, (req, res, next) => controller.getMe(req, res, next));
 
 export const authRoutes = router;
+

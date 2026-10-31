@@ -58,3 +58,4 @@ router.post('/', upload.single('file'), (req: Request, res: Response, next: Next
 });
 
 export const uploadRoutes = router;
+

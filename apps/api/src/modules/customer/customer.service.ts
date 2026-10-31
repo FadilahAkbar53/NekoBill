@@ -60,17 +60,24 @@ export class CustomerService {
     });
     if (!servicePkg) throw new Error('Paket layanan tidak ditemukan');
 
-    // 3. Generate sequential Customer Number: CUST-YYYYMM-XXXX
-    const now = new Date();
-    const yearMonth = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const totalCustomersThisMonth = await prisma.customer.count({
-      where: {
-        tenantId,
-        customerNumber: { startsWith: `CUST-${yearMonth}-` }
+    // 3. Generate random unique 8-digit Customer Number
+    let customerNumber = '';
+    let isUnique = false;
+    while (!isUnique) {
+      // 8-digit random number (10000000 - 99999999)
+      customerNumber = Math.floor(10000000 + Math.random() * 90000000).toString();
+      const existing = await prisma.customer.findUnique({
+        where: {
+          tenantId_customerNumber: {
+            tenantId,
+            customerNumber
+          }
+        }
+      });
+      if (!existing) {
+        isUnique = true;
       }
-    });
-    const seq = String(totalCustomersThisMonth + 1).padStart(4, '0');
-    const customerNumber = `CUST-${yearMonth}-${seq}`;
+    }
 
     // 4. Encrypt sensitive NIK
     const nikEncrypted = input.nik ? encryptSensitive(input.nik) : null;
@@ -379,3 +386,4 @@ export class CustomerService {
     });
   }
 }
+

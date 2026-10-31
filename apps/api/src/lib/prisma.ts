@@ -14,3 +14,4 @@ export function withTenant<T extends { tenantId: string }>(data: T, tenantId: st
     tenantId
   };
 }
+

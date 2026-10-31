@@ -13,6 +13,7 @@ import { paymentRoutes } from './modules/payment/payment.routes.js';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { portalRoutes } from './modules/portal/portal.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
+import { tenantRoutes } from './modules/tenant/tenant.routes.js';
 
 export const app = express();
 
@@ -47,6 +48,8 @@ app.use('/api/payments', paymentRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/portal', portalRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/tenant', tenantRoutes);
 
 // Central error handler
 app.use(errorHandler);
+

@@ -33,3 +33,4 @@ export function maskNik(nik: string | null | undefined): string {
   // e.g. 3201************12
   return `${nik.slice(0, 4)}********${nik.slice(-4)}`;
 }
+

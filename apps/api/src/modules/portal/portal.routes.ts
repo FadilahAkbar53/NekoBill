@@ -14,3 +14,4 @@ router.get('/payments', (req, res, next) => controller.getPaymentHistory(req, re
 router.post('/report-payment', (req, res, next) => controller.reportPayment(req, res, next));
 
 export const portalRoutes = router;
+

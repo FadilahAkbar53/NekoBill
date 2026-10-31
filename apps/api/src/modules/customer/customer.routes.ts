@@ -16,3 +16,4 @@ router.get('/:id', (req, res, next) => controller.getCustomerById(req, res, next
 router.patch('/:id/status', (req, res, next) => controller.updateStatus(req, res, next));
 
 export const customerRoutes = router;
+

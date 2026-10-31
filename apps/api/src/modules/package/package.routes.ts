@@ -15,3 +15,4 @@ router.put('/:id', (req, res, next) => controller.updatePackage(req, res, next))
 router.patch('/:id/status', (req, res, next) => controller.toggleActive(req, res, next));
 
 export const packageRoutes = router;
+

@@ -20,3 +20,4 @@ router.post('/:id/void', (req, res, next) => controller.voidPayment(req, res, ne
 router.get('/logs', (req, res, next) => controller.getPaymentLogs(req, res, next));
 
 export const paymentRoutes = router;
+

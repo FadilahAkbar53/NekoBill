@@ -12,3 +12,4 @@ router.use(enforceTenantContext);
 router.get('/summary', (req, res, next) => controller.getSummary(req, res, next));
 
 export const dashboardRoutes = router;
+
