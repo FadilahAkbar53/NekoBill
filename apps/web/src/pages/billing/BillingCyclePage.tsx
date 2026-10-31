@@ -20,6 +20,7 @@ import { BillingCycleMode } from '@isp/shared';
 export const BillingCyclePage: React.FC = () => {
   const queryClient = useQueryClient();
   const [successMsg, setSuccessMsg] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     mode: BillingCycleMode.FIXED_DATE,
@@ -46,14 +47,18 @@ export const BillingCyclePage: React.FC = () => {
         penaltyAmount: def.penaltyAmount,
         taxPercentage: def.taxPercentage
       });
+      if (def.updatedAt) {
+        setLastUpdated(def.updatedAt);
+      }
     }
   }, [configs]);
 
   const saveMutation = useMutation({
     mutationFn: async (payload: any) => api.post('/billing/cycles', payload),
-    onSuccess: () => {
+    onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['billing-cycles'] });
       setSuccessMsg(true);
+      setLastUpdated(res.data?.data?.updatedAt || new Date().toISOString());
       setTimeout(() => setSuccessMsg(false), 3000);
     }
   });
@@ -63,10 +68,15 @@ export const BillingCyclePage: React.FC = () => {
   const graceEndDay = dueDay + formData.gracePeriodDays;
   const isolationDay = graceEndDay + 1;
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveMutation.mutate(formData);
+  };
+
   return (
     <div className="space-y-6 w-full">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header dengan Tombol Simpan & Timestamp Terakhir Diubah Sejajar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Settings className="h-5 w-5 text-sky-600" />
@@ -75,6 +85,34 @@ export const BillingCyclePage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-0.5">
             Konfigurasi tanggal terbit tagihan, batas jatuh tempo, toleransi denda, dan eksekusi isolir otomatis.
           </p>
+        </div>
+
+        {/* Action Button & Timestamp Sejajar dengan Header */}
+        <div className="flex items-center gap-4 flex-shrink-0">
+          <div className="text-right">
+            <div className="flex items-center justify-end gap-1 text-[11px] text-slate-400 font-medium">
+              <Clock className="h-3 w-3 text-slate-400" />
+              <span>Terakhir diubah:</span>
+            </div>
+            <div className="text-xs font-bold text-slate-700 font-mono">
+              {lastUpdated
+                ? new Intl.DateTimeFormat('id-ID', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short'
+                  }).format(new Date(lastUpdated)) + ' WIB'
+                : 'Belum pernah diubah'}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            form="billing-cycle-form"
+            disabled={saveMutation.isPending}
+            className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs shadow-md shadow-sky-600/20 flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+          >
+            <Save className="h-4 w-4" />
+            <span>{saveMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+          </button>
         </div>
       </div>
 
@@ -85,15 +123,13 @@ export const BillingCyclePage: React.FC = () => {
         </div>
       )}
 
-      {/* 2-Column Responsive Layout - Fills screen properly without empty whitespace */}
+      {/* 2-Column Responsive Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Form Settings (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              saveMutation.mutate(formData);
-            }}
+            id="billing-cycle-form"
+            onSubmit={handleSubmit}
             className="space-y-6"
           >
             {/* Mode Selection Card */}
@@ -295,18 +331,6 @@ export const BillingCyclePage: React.FC = () => {
                 </div>
               </div>
             </div>
-
-            {/* Action Button */}
-            <div className="flex justify-end pt-2">
-              <button
-                type="submit"
-                disabled={saveMutation.isPending}
-                className="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs shadow-md shadow-sky-600/25 flex items-center gap-2 transition-all disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                <span>{saveMutation.isPending ? 'Menyimpan...' : 'Simpan Pengaturan Siklus'}</span>
-              </button>
-            </div>
           </form>
         </div>
 
@@ -416,7 +440,7 @@ export const BillingCyclePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Business Policy Card: Suspension of Recurring Invoices */}
+          {/* Business Policy Card */}
           <div className="bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-5 text-white shadow-md space-y-3">
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-sky-400" />

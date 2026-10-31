@@ -36,7 +36,8 @@ export class TenantService {
       activeCustomerCount: tenant._count.customers,
       activeStaffCount: tenant._count.users,
       totalOdpCount: tenant._count.odps,
-      createdAt: tenant.createdAt
+      createdAt: tenant.createdAt,
+      updatedAt: tenant.updatedAt
     };
   }
 

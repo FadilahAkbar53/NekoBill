@@ -16,13 +16,15 @@ import {
   Sparkles,
   Receipt,
   Lock,
-  Globe
+  Globe,
+  Clock
 } from 'lucide-react';
 
 export const ProfileISPPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [successMsg, setSuccessMsg] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -52,6 +54,9 @@ export const ProfileISPPage: React.FC = () => {
         invoiceHeader: profile.invoiceHeader || '',
         invoiceFooter: profile.invoiceFooter || ''
       });
+      if (profile.updatedAt) {
+        setLastUpdated(profile.updatedAt);
+      }
     }
   }, [profile]);
 
@@ -60,6 +65,7 @@ export const ProfileISPPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenant-profile'] });
       setSuccessMsg(true);
+      setLastUpdated(new Date().toISOString());
       setTimeout(() => setSuccessMsg(false), 3000);
     }
   });
@@ -84,10 +90,15 @@ export const ProfileISPPage: React.FC = () => {
     }
   };
 
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    updateMutation.mutate(formData);
+  };
+
   return (
     <div className="space-y-6 w-full">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* Header dengan Tombol Simpan & Timestamp Terakhir Diubah Sejajar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Building2 className="h-5 w-5 text-sky-600" />
@@ -96,6 +107,34 @@ export const ProfileISPPage: React.FC = () => {
           <p className="text-xs text-slate-500 mt-0.5">
             Identitas bisnis ISP, informasi kontak resmi, kop invoice, logo perusahaan, dan status paket SaaS.
           </p>
+        </div>
+
+        {/* Action Button & Timestamp Sejajar dengan Header */}
+        <div className="flex items-center gap-4 flex-shrink-0">
+          <div className="text-right">
+            <div className="flex items-center justify-end gap-1 text-[11px] text-slate-400 font-medium">
+              <Clock className="h-3 w-3 text-slate-400" />
+              <span>Terakhir diubah:</span>
+            </div>
+            <div className="text-xs font-bold text-slate-700 font-mono">
+              {lastUpdated
+                ? new Intl.DateTimeFormat('id-ID', {
+                    dateStyle: 'medium',
+                    timeStyle: 'short'
+                  }).format(new Date(lastUpdated)) + ' WIB'
+                : 'Belum pernah diubah'}
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            form="profile-isp-form"
+            disabled={updateMutation.isPending}
+            className="px-5 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold text-xs shadow-md shadow-sky-600/20 flex items-center gap-2 transition-all disabled:opacity-50 cursor-pointer active:scale-95"
+          >
+            <Save className="h-4 w-4" />
+            <span>{updateMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
+          </button>
         </div>
       </div>
 
@@ -152,10 +191,8 @@ export const ProfileISPPage: React.FC = () => {
         {/* Left Column: Form Settings (7 cols) */}
         <div className="lg:col-span-7 space-y-6">
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              updateMutation.mutate(formData);
-            }}
+            id="profile-isp-form"
+            onSubmit={handleSubmit}
             className="space-y-6"
           >
             {/* Identitas Bisnis & Kontak */}
@@ -316,18 +353,6 @@ export const ProfileISPPage: React.FC = () => {
                   </span>
                 </div>
               </div>
-            </div>
-
-            {/* Submit Button */}
-            <div className="flex justify-end pt-2">
-              <button
-                type="submit"
-                disabled={updateMutation.isPending}
-                className="px-6 py-3 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold shadow-md shadow-sky-600/25 flex items-center gap-2 transition-all disabled:opacity-50"
-              >
-                <Save className="h-4 w-4" />
-                <span>{updateMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan Profil ISP'}</span>
-              </button>
             </div>
           </form>
         </div>
