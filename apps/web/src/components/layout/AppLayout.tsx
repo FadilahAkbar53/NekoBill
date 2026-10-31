@@ -25,15 +25,15 @@ export const AppLayout: React.FC = () => {
   }
 
   return (
-    <div className="flex min-h-screen bg-slate-50 font-sans">
+    <div className="flex h-screen max-h-screen overflow-hidden bg-slate-50 font-sans">
       {/* Sidebar with collapse toggle */}
       <Sidebar isCollapsed={isSidebarCollapsed} onToggleCollapse={toggleSidebar} />
 
       {/* Main content wrapper */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col h-screen max-h-screen min-w-0 overflow-hidden">
         <Navbar onToggleSidebar={toggleSidebar} isSidebarCollapsed={isSidebarCollapsed} />
-        {/* Fluid and wide container - eliminates whitespace on zoom out */}
-        <main className="flex-1 p-4 md:p-6 lg:p-8 w-full max-w-[1800px] mx-auto transition-all duration-300">
+        {/* Fluid and wide container - eliminates whitespace on zoom out with smooth independent scrolling */}
+        <main className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 w-full max-w-[1800px] mx-auto transition-all duration-300">
           <Outlet />
         </main>
       </div>

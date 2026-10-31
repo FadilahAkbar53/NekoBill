@@ -35,12 +35,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
 
   return (
     <aside
-      className={`bg-[#0b1329] text-slate-300 flex flex-col flex-shrink-0 min-h-screen border-r border-slate-800 transition-all duration-300 ease-in-out z-20 ${
+      className={`bg-[#0b1329] text-slate-300 flex flex-col flex-shrink-0 h-screen max-h-screen border-r border-slate-800 transition-all duration-300 ease-in-out z-20 select-none ${
         isCollapsed ? 'w-16' : 'w-64'
       }`}
     >
       {/* Brand Header */}
-      <div className="h-16 flex items-center px-3.5 border-b border-slate-800/80">
+      <div className="h-16 flex items-center px-3.5 border-b border-slate-800/80 flex-shrink-0">
         {!isCollapsed ? (
           <div className="flex items-center gap-3 overflow-hidden">
             {/* Blue Shield Logo in White Square Box (matches reference Image 2) */}
@@ -68,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
       </div>
 
       {/* Nav List */}
-      <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto min-h-0 sidebar-scrollbar">
         {/* SECTION 1: MENU UTAMA */}
         {!isCollapsed && (
           <div className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -340,18 +340,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
 
       {/* Bottom User Profile & Logout (matches reference Image 2 & 3) */}
       {!isCollapsed ? (
-        <div className="p-3 border-t border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2">
+        <div className="p-3 border-t border-slate-800/80 bg-slate-950/60 flex items-center justify-between gap-2 flex-shrink-0">
           <div className="flex items-center gap-2.5 overflow-hidden">
             <div className="h-9 w-9 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-slate-600 flex-shrink-0 font-bold">
               <User className="h-4 w-4" />
             </div>
             <div className="overflow-hidden">
               <div className="font-bold text-white text-xs truncate leading-snug">
-                {staffUser?.fullName || 'Super Administrator'}
+                {staffUser?.fullName || 'Budi Santoso (Owner)'}
               </div>
               <div className="mt-0.5">
                 <span className="bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
-                  {staffUser?.role === 'OWNER' ? 'OWNER' : (staffUser?.subRole || 'ADMIN')}
+                  {staffUser?.role === 'OWNER' ? 'OWNER' : (staffUser?.subRole || 'OWNER')}
                 </span>
               </div>
             </div>
@@ -359,17 +359,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           <button
             onClick={logout}
             title="Keluar / Logout"
-            className="h-8 w-8 flex items-center justify-center rounded-xl border border-rose-500/60 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition-colors flex-shrink-0"
+            className="h-8 w-8 flex items-center justify-center rounded-xl border border-rose-500/60 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition-colors flex-shrink-0 cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>
         </div>
       ) : (
-        <div className="p-3 border-t border-slate-800/80 bg-slate-950/40 flex justify-center">
+        <div className="p-3 border-t border-slate-800/80 bg-slate-950/60 flex justify-center flex-shrink-0">
           <button
             onClick={logout}
             title="Keluar / Logout"
-            className="h-10 w-10 flex items-center justify-center rounded-xl border border-rose-500/60 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition-colors"
+            className="h-10 w-10 flex items-center justify-center rounded-xl border border-rose-500/60 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition-colors cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>
