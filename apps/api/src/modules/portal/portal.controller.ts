@@ -35,6 +35,7 @@ export class PortalController {
               code: true,
               phone: true,
               email: true,
+              address: true,
               logoUrl: true
             }
           }
@@ -52,13 +53,23 @@ export class PortalController {
           customerNumber: customer.customerNumber,
           fullName: customer.fullName,
           status: customer.status,
+          phone: customer.phone,
           installationAddress: customer.installationAddress,
           balance: customer.balance,
           activePackage: activeService
             ? {
+                id: activeService.package.id,
                 name: activeService.package.name,
                 speedMbps: activeService.package.speedMbps,
-                monthlyFee: activeService.customMonthlyFee || activeService.package.monthlyFee
+                monthlyFee: activeService.customMonthlyFee || activeService.package.monthlyFee,
+                description: activeService.package.description,
+                serviceType: activeService.package.serviceType,
+                installationFeeDefault: activeService.package.installationFeeDefault,
+                odpCode: activeService.odpPort?.odp?.code || null,
+                odpName: activeService.odpPort?.odp?.name || null,
+                portNumber: activeService.odpPort?.portNumber || null,
+                pppoeUsername: activeService.pppoeUsername || null,
+                activatedAt: activeService.activatedAt || activeService.createdAt
               }
             : null,
           totalOutstanding,
@@ -66,6 +77,22 @@ export class PortalController {
           isp: customer.tenant
         }
       });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  /**
+   * Get Available Packages for Customer Browsing
+   */
+  async getPackages(req: Request, res: Response, next: NextFunction) {
+    try {
+      const tenantId = req.customer!.tenantId;
+      const packages = await prisma.servicePackage.findMany({
+        where: { tenantId, isActive: true },
+        orderBy: { monthlyFee: 'asc' }
+      });
+      return res.json({ success: true, data: packages });
     } catch (error) {
       return next(error);
     }

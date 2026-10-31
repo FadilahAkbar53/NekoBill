@@ -8,6 +8,7 @@ const controller = new PortalController();
 router.use(requireCustomerAuth);
 
 router.get('/dashboard', (req, res, next) => controller.getDashboard(req, res, next));
+router.get('/packages', (req, res, next) => controller.getPackages(req, res, next));
 router.get('/payment-methods', (req, res, next) => controller.getPaymentMethods(req, res, next));
 router.get('/invoices', (req, res, next) => controller.getInvoiceHistory(req, res, next));
 router.get('/payments', (req, res, next) => controller.getPaymentHistory(req, res, next));
