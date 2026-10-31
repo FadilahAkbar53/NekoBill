@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   LayoutDashboard,
   Users,
@@ -13,8 +14,9 @@ import {
   ExternalLink,
   ChevronDown,
   ChevronRight,
-  PanelLeftClose,
-  PanelLeftOpen
+  ShieldCheck,
+  User,
+  LogOut
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -24,6 +26,8 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse }) => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { staffUser, logout } = useAuth();
   const isCustomerPath = location.pathname.startsWith('/customers');
 
   // Accordion state for Pelanggan
@@ -31,59 +35,44 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
 
   return (
     <aside
-      className={`bg-slate-900 text-slate-300 flex flex-col flex-shrink-0 min-h-screen border-r border-slate-800 transition-all duration-300 ease-in-out ${
-        isCollapsed ? 'w-20' : 'w-64'
+      className={`bg-[#0b1329] text-slate-300 flex flex-col flex-shrink-0 min-h-screen border-r border-slate-800 transition-all duration-300 ease-in-out z-20 ${
+        isCollapsed ? 'w-16' : 'w-64'
       }`}
     >
-      {/* Brand Header with Collapse Toggle */}
-      <div className="h-16 flex items-center justify-between px-4 border-b border-slate-800">
+      {/* Brand Header */}
+      <div className="h-16 flex items-center px-3.5 border-b border-slate-800/80">
         {!isCollapsed ? (
-          <div className="flex items-center gap-2.5 overflow-hidden">
-            <div className="h-8 w-8 rounded-lg bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white font-black text-lg flex-shrink-0 shadow-md shadow-sky-500/20">
-              N
+          <div className="flex items-center gap-3 overflow-hidden">
+            {/* Blue Shield Logo in White Square Box (matches reference Image 2) */}
+            <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center text-sky-600 shadow-sm flex-shrink-0 border border-slate-200/50">
+              <ShieldCheck className="h-6 w-6 text-sky-600 fill-sky-500/20" />
             </div>
             <div className="truncate">
-              <span className="font-extrabold text-white text-base tracking-tight">NEKOBILL</span>
-              <span className="ml-1 text-[10px] bg-sky-950 text-sky-400 border border-sky-800 px-1.5 py-0.5 rounded font-mono font-semibold">
-                FTTH
-              </span>
+              <div className="font-extrabold text-white text-base leading-tight tracking-tight">
+                Neko<span className="text-sky-400">Bill</span>
+              </div>
+              <div className="text-[11px] text-slate-400 font-medium truncate">
+                Monitoring & Billing
+              </div>
             </div>
           </div>
         ) : (
-          <div className="mx-auto h-8 w-8 rounded-lg bg-gradient-to-tr from-sky-500 to-indigo-600 flex items-center justify-center text-white font-black text-lg shadow-md shadow-sky-500/20">
-            N
+          <div
+            onClick={onToggleCollapse}
+            title="Klik untuk membuka sidebar"
+            className="mx-auto h-10 w-10 rounded-xl bg-white flex items-center justify-center text-sky-600 shadow-sm border border-slate-200/50 cursor-pointer hover:scale-105 transition-transform"
+          >
+            <ShieldCheck className="h-6 w-6 text-sky-600 fill-sky-500/20" />
           </div>
         )}
-
-        <button
-          onClick={onToggleCollapse}
-          title={isCollapsed ? 'Buka Sidebar' : 'Tutup Sidebar'}
-          className={`p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors ${
-            isCollapsed ? 'hidden' : 'block'
-          }`}
-        >
-          <PanelLeftClose className="h-4 w-4" />
-        </button>
       </div>
 
-      {/* When collapsed, small button under logo to expand */}
-      {isCollapsed && (
-        <div className="pt-2 flex justify-center">
-          <button
-            onClick={onToggleCollapse}
-            title="Buka Sidebar"
-            className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors"
-          >
-            <PanelLeftOpen className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
       {/* Nav List */}
-      <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
+      <nav className="flex-1 px-2.5 py-4 space-y-1 overflow-y-auto">
+        {/* SECTION 1: MENU UTAMA */}
         {!isCollapsed && (
-          <div className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            Menu Operasional
+          <div className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Menu Utama
           </div>
         )}
 
@@ -91,82 +80,95 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
         <NavLink
           to="/"
           end
-          title="Dashboard"
+          title="Dashboard Admin"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <LayoutDashboard className="h-4 w-4 flex-shrink-0" />
-          {!isCollapsed && <span>Dashboard</span>}
+          {!isCollapsed && <span>Dashboard Admin</span>}
         </NavLink>
 
-        {/* Accordion: Manajemen Pelanggan */}
+        {/* Accordion: Data Pelanggan */}
         <div>
-          <button
-            type="button"
-            title="Manajemen Pelanggan"
-            onClick={() => {
-              if (isCollapsed) {
-                onToggleCollapse(); // Expand sidebar if clicked while collapsed
-                setCustomerMenuOpen(true);
-              } else {
-                setCustomerMenuOpen(!customerMenuOpen);
-              }
-            }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isCustomerPath
-                ? 'text-sky-400 bg-slate-800/60 font-bold'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`}
-          >
-            <div className="flex items-center gap-3">
-              <Users className="h-4 w-4 flex-shrink-0 text-sky-400" />
-              {!isCollapsed && <span>Data Pelanggan</span>}
-            </div>
-            {!isCollapsed && (
-              customerMenuOpen ? (
-                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-              ) : (
-                <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
-              )
-            )}
-          </button>
-
-          {/* Submenu Accordion */}
-          {!isCollapsed && customerMenuOpen && (
-            <div className="mt-1 pl-4 space-y-1 border-l-2 border-slate-800 ml-4">
-              <NavLink
-                to="/customers"
-                end
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                    isActive
-                      ? 'bg-sky-600/20 text-sky-300 font-bold'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
-                  }`
-                }
+          {isCollapsed ? (
+            <button
+              type="button"
+              title="Data Pelanggan"
+              onClick={() => navigate('/customers')}
+              className={`h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                isCustomerPath
+                  ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+              }`}
+            >
+              <Users className="h-4 w-4 flex-shrink-0" />
+            </button>
+          ) : (
+            <div>
+              <button
+                type="button"
+                onClick={() => setCustomerMenuOpen(!customerMenuOpen)}
+                className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isCustomerPath
+                    ? 'text-sky-400 bg-slate-800/60 font-bold'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`}
               >
-                <div className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                <span>Daftar Pelanggan</span>
-              </NavLink>
+                <div className="flex items-center gap-3">
+                  <Users className="h-4 w-4 flex-shrink-0 text-sky-400" />
+                  <span>Data Pelanggan</span>
+                </div>
+                {customerMenuOpen ? (
+                  <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+                ) : (
+                  <ChevronRight className="h-3.5 w-3.5 text-slate-400" />
+                )}
+              </button>
 
-              <NavLink
-                to="/customers/new"
-                className={({ isActive }) =>
-                  `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
-                    isActive
-                      ? 'bg-sky-600/20 text-sky-300 font-bold'
-                      : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
-                  }`
-                }
-              >
-                <UserPlus className="h-3.5 w-3.5 text-sky-400" />
-                <span>Pendaftaran Baru</span>
-              </NavLink>
+              {/* Submenu Accordion */}
+              {customerMenuOpen && (
+                <div className="mt-1 pl-4 space-y-1 border-l-2 border-slate-800 ml-4">
+                  <NavLink
+                    to="/customers"
+                    end
+                    className={({ isActive }) =>
+                      `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                        isActive
+                          ? 'bg-sky-600/20 text-sky-300 font-bold'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                      }`
+                    }
+                  >
+                    <div className="h-1.5 w-1.5 rounded-full bg-sky-400" />
+                    <span>Daftar Pelanggan</span>
+                  </NavLink>
+
+                  <NavLink
+                    to="/customers/new"
+                    className={({ isActive }) =>
+                      `flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+                        isActive
+                          ? 'bg-sky-600/20 text-sky-300 font-bold'
+                          : 'text-slate-400 hover:text-white hover:bg-slate-800/40'
+                      }`
+                    }
+                  >
+                    <UserPlus className="h-3.5 w-3.5 text-sky-400" />
+                    <span>Pendaftaran Baru</span>
+                  </NavLink>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -176,11 +178,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           to="/network"
           title="Jaringan (ODC / ODP)"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <Network className="h-4 w-4 flex-shrink-0" />
@@ -192,11 +200,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           to="/packages"
           title="Paket Layanan"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <Package className="h-4 w-4 flex-shrink-0" />
@@ -208,11 +222,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           to="/billing"
           title="Tagihan & Invoice"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <Receipt className="h-4 w-4 flex-shrink-0" />
@@ -224,11 +244,17 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           to="/payments"
           title="Kasir & Pembayaran"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <CreditCard className="h-4 w-4 flex-shrink-0" />
@@ -240,27 +266,48 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           to="/cycles"
           title="Siklus Tagihan"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <Settings className="h-4 w-4 flex-shrink-0" />
           {!isCollapsed && <span>Siklus Tagihan</span>}
         </NavLink>
 
+        {/* SECTION 2: ADMINISTRASI SISTEM */}
+        {isCollapsed ? (
+          <div className="border-t border-slate-800/80 my-2.5 mx-2" />
+        ) : (
+          <div className="px-3 pt-4 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Administrasi Sistem
+          </div>
+        )}
+
         {/* Profil ISP */}
         <NavLink
           to="/settings/profile"
           title="Profil ISP"
           className={({ isActive }) =>
-            `flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-              isActive
-                ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
-            } ${isCollapsed ? 'justify-center px-0' : ''}`
+            isCollapsed
+              ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                }`
+              : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                  isActive
+                    ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-800/70'
+                }`
           }
         >
           <Building2 className="h-4 w-4 flex-shrink-0 text-amber-400" />
@@ -268,37 +315,64 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
         </NavLink>
 
         {/* Shortcut Portal Pelanggan */}
-        <div className="pt-4">
-          <a
-            href="/portal"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="Portal Pelanggan"
-            className={`flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-400 hover:bg-slate-800/60 transition-all border border-slate-800/80 ${
-              isCollapsed ? 'justify-center px-0' : ''
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <ExternalLink className="h-4 w-4 text-emerald-500 flex-shrink-0" />
-              {!isCollapsed && <span>Portal Pelanggan</span>}
-            </div>
-            {!isCollapsed && (
-              <span className="text-[9px] bg-emerald-950 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-800 font-mono">
-                Tab Baru
-              </span>
-            )}
-          </a>
-        </div>
+        <a
+          href="/portal"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Portal Pelanggan (Tab Baru)"
+          className={
+            isCollapsed
+              ? 'h-10 w-10 mx-auto flex items-center justify-center rounded-xl text-slate-400 hover:text-emerald-400 hover:bg-slate-800/80 transition-all'
+              : 'flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-slate-400 hover:text-emerald-400 hover:bg-slate-800/60 transition-all border border-slate-800/60'
+          }
+        >
+          <div className="flex items-center gap-3">
+            <ExternalLink className="h-4 w-4 text-emerald-500 flex-shrink-0" />
+            {!isCollapsed && <span>Portal Pelanggan</span>}
+          </div>
+          {!isCollapsed && (
+            <span className="text-[9px] bg-emerald-950 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-800 font-mono">
+              Tab Baru
+            </span>
+          )}
+        </a>
       </nav>
 
-      {/* Footer Info */}
+      {/* Bottom User Profile & Logout (matches reference Image 2 & 3) */}
       {!isCollapsed ? (
-        <div className="p-3 border-t border-slate-800 text-[11px] text-slate-500 text-center">
-          SaaS Multi-Tenant v1.0
+        <div className="p-3 border-t border-slate-800/80 bg-slate-950/40 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="h-9 w-9 rounded-full bg-slate-200 border border-slate-300 flex items-center justify-center text-slate-600 flex-shrink-0 font-bold">
+              <User className="h-4 w-4" />
+            </div>
+            <div className="overflow-hidden">
+              <div className="font-bold text-white text-xs truncate leading-snug">
+                {staffUser?.fullName || 'Super Administrator'}
+              </div>
+              <div className="mt-0.5">
+                <span className="bg-rose-600 text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded uppercase font-mono tracking-wider">
+                  {staffUser?.role === 'OWNER' ? 'OWNER' : (staffUser?.subRole || 'ADMIN')}
+                </span>
+              </div>
+            </div>
+          </div>
+          <button
+            onClick={logout}
+            title="Keluar / Logout"
+            className="h-8 w-8 flex items-center justify-center rounded-xl border border-rose-500/60 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition-colors flex-shrink-0"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       ) : (
-        <div className="p-2 border-t border-slate-800 text-[9px] text-slate-500 text-center font-mono">
-          v1.0
+        <div className="p-3 border-t border-slate-800/80 bg-slate-950/40 flex justify-center">
+          <button
+            onClick={logout}
+            title="Keluar / Logout"
+            className="h-10 w-10 flex items-center justify-center rounded-xl border border-rose-500/60 text-rose-400 hover:bg-rose-500/20 hover:text-rose-300 transition-colors"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
         </div>
       )}
     </aside>
