@@ -12,15 +12,37 @@ import { z } from 'zod';
 
 export class PaymentService {
   // -------------------------------------------------------------
-  // PAYMENT METHODS
+  // PAYMENT METHODS (WITH AUTOMATIC SHIFTING & RE-INDEXING)
   // -------------------------------------------------------------
+  /**
+   * Helper to normalize display orders so there are never duplicates or gaps (1, 2, 3...)
+   */
+  private async normalizeDisplayOrders(tx: any, tenantId: string) {
+    const methods = await tx.paymentMethod.findMany({
+      where: { tenantId },
+      orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }]
+    });
+
+    for (let i = 0; i < methods.length; i++) {
+      const expectedOrder = i + 1;
+      if (methods[i].displayOrder !== expectedOrder) {
+        await tx.paymentMethod.update({
+          where: { id: methods[i].id },
+          data: { displayOrder: expectedOrder }
+        });
+      }
+    }
+  }
+
   async getPaymentMethods(tenantId: string, onlyActive = false) {
+    await this.normalizeDisplayOrders(prisma, tenantId);
+
     return prisma.paymentMethod.findMany({
       where: {
         tenantId,
         ...(onlyActive ? { isActive: true } : {})
       },
-      orderBy: { displayOrder: 'asc' }
+      orderBy: [{ displayOrder: 'asc' }, { createdAt: 'asc' }]
     });
   }
 
@@ -37,19 +59,53 @@ export class PaymentService {
       displayOrder?: number;
     }
   ) {
-    return prisma.paymentMethod.create({
-      data: {
-        tenantId,
-        name: data.name,
-        type: data.type,
-        provider: data.provider,
-        accountNumber: data.accountNumber,
-        accountHolder: data.accountHolder,
-        qrImageUrl: data.qrImageUrl,
-        instructions: data.instructions,
-        displayOrder: data.displayOrder || 0,
-        isActive: true
+    return prisma.$transaction(async (tx) => {
+      // 1. Normalize existing orders first
+      await this.normalizeDisplayOrders(tx, tenantId);
+
+      const existingCount = await tx.paymentMethod.count({ where: { tenantId } });
+
+      // Determine target position:
+      // If user inputs "2", targetOrder = 2.
+      // If user inputs nothing or > existingCount + 1, place at end (existingCount + 1).
+      let targetOrder = Number(data.displayOrder);
+      if (!targetOrder || targetOrder < 1) {
+        targetOrder = existingCount + 1;
+      } else if (targetOrder > existingCount + 1) {
+        targetOrder = existingCount + 1;
       }
+
+      // 2. Shift all existing methods with displayOrder >= targetOrder by +1
+      await tx.paymentMethod.updateMany({
+        where: {
+          tenantId,
+          displayOrder: { gte: targetOrder }
+        },
+        data: {
+          displayOrder: { increment: 1 }
+        }
+      });
+
+      // 3. Create the new method exactly at targetOrder
+      const created = await tx.paymentMethod.create({
+        data: {
+          tenantId,
+          name: data.name,
+          type: data.type,
+          provider: data.provider,
+          accountNumber: data.accountNumber,
+          accountHolder: data.accountHolder,
+          qrImageUrl: data.qrImageUrl,
+          instructions: data.instructions,
+          displayOrder: targetOrder,
+          isActive: true
+        }
+      });
+
+      // 4. Final normalization to guarantee clean 1, 2, 3...
+      await this.normalizeDisplayOrders(tx, tenantId);
+
+      return created;
     });
   }
 
@@ -75,20 +131,91 @@ export class PaymentService {
       isActive?: boolean;
     }
   ) {
-    return prisma.paymentMethod.update({
-      where: { id, tenantId },
-      data: {
-        ...(data.name !== undefined && { name: data.name }),
-        ...(data.type !== undefined && { type: data.type }),
-        ...(data.provider !== undefined && { provider: data.provider }),
-        ...(data.accountNumber !== undefined && { accountNumber: data.accountNumber }),
-        ...(data.accountHolder !== undefined && { accountHolder: data.accountHolder }),
-        ...(data.qrImageUrl !== undefined && { qrImageUrl: data.qrImageUrl }),
-        ...(data.instructions !== undefined && { instructions: data.instructions }),
-        ...(data.displayOrder !== undefined && { displayOrder: data.displayOrder }),
-        ...(data.isActive !== undefined && { isActive: data.isActive })
+    return prisma.$transaction(async (tx) => {
+      const current = await tx.paymentMethod.findUnique({
+        where: { id, tenantId }
+      });
+      if (!current) throw new Error('Metode pembayaran tidak ditemukan');
+
+      // 1. Normalize list first to know exact current positions
+      await this.normalizeDisplayOrders(tx, tenantId);
+
+      const refreshedCurrent = await tx.paymentMethod.findUnique({
+        where: { id, tenantId }
+      });
+      const oldOrder = refreshedCurrent?.displayOrder || current.displayOrder;
+      const totalMethods = await tx.paymentMethod.count({ where: { tenantId } });
+
+      let newOrder = data.displayOrder !== undefined ? Number(data.displayOrder) : oldOrder;
+      if (newOrder < 1) newOrder = 1;
+      if (newOrder > totalMethods) newOrder = totalMethods;
+
+      // 2. If order changed, shift intermediate items
+      if (data.displayOrder !== undefined && newOrder !== oldOrder) {
+        if (newOrder < oldOrder) {
+          // Moving UP (e.g. from 4 to 2) -> Shift items from newOrder up to oldOrder - 1 by +1
+          await tx.paymentMethod.updateMany({
+            where: {
+              tenantId,
+              id: { not: id },
+              displayOrder: {
+                gte: newOrder,
+                lt: oldOrder
+              }
+            },
+            data: {
+              displayOrder: { increment: 1 }
+            }
+          });
+        } else {
+          // Moving DOWN (e.g. from 2 to 4) -> Shift items from oldOrder + 1 to newOrder by -1
+          await tx.paymentMethod.updateMany({
+            where: {
+              tenantId,
+              id: { not: id },
+              displayOrder: {
+                gt: oldOrder,
+                lte: newOrder
+              }
+            },
+            data: {
+              displayOrder: { decrement: 1 }
+            }
+          });
+        }
       }
+
+      // 3. Update the record
+      const updated = await tx.paymentMethod.update({
+        where: { id, tenantId },
+        data: {
+          ...(data.name !== undefined && { name: data.name }),
+          ...(data.type !== undefined && { type: data.type }),
+          ...(data.provider !== undefined && { provider: data.provider }),
+          ...(data.accountNumber !== undefined && { accountNumber: data.accountNumber }),
+          ...(data.accountHolder !== undefined && { accountHolder: data.accountHolder }),
+          ...(data.qrImageUrl !== undefined && { qrImageUrl: data.qrImageUrl }),
+          ...(data.instructions !== undefined && { instructions: data.instructions }),
+          ...(data.displayOrder !== undefined && { displayOrder: newOrder }),
+          ...(data.isActive !== undefined && { isActive: data.isActive })
+        }
+      });
+
+      // 4. Final normalization
+      await this.normalizeDisplayOrders(tx, tenantId);
+
+      return updated;
     });
+  }
+
+  async movePaymentMethodOrder(tenantId: string, id: string, direction: 'up' | 'down') {
+    const current = await prisma.paymentMethod.findUnique({
+      where: { id, tenantId }
+    });
+    if (!current) throw new Error('Metode pembayaran tidak ditemukan');
+
+    const newOrder = direction === 'up' ? current.displayOrder - 1 : current.displayOrder + 1;
+    return this.updatePaymentMethod(tenantId, id, { displayOrder: newOrder });
   }
 
   // -------------------------------------------------------------

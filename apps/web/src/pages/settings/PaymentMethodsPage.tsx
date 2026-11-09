@@ -18,7 +18,10 @@ import {
   Copy,
   Check,
   Smartphone,
-  Landmark
+  Landmark,
+  ChevronUp,
+  ChevronDown,
+  Hash
 } from 'lucide-react';
 import { PaymentMethodType } from '@isp/shared';
 
@@ -72,6 +75,15 @@ export const PaymentMethodsPage: React.FC = () => {
   const toggleStatusMutation = useMutation({
     mutationFn: async ({ id, isActive }: { id: string; isActive: boolean }) =>
       api.patch(`/payments/methods/${id}/status`, { isActive }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payment-methods-admin'] });
+      queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
+    }
+  });
+
+  const moveMutation = useMutation({
+    mutationFn: async ({ id, direction }: { id: string; direction: 'up' | 'down' }) =>
+      api.patch(`/payments/methods/${id}/move`, { direction }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['payment-methods-admin'] });
       queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
@@ -287,30 +299,59 @@ export const PaymentMethodsPage: React.FC = () => {
               }`}
             >
               <div>
-                {/* Header */}
+                {/* Header with Order Badge, Name, and Quick Reorder Controls */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center flex-shrink-0">
                       {getTypeIcon(pm.type)}
                     </div>
                     <div>
-                      <div className="font-extrabold text-slate-900 text-sm">{pm.name}</div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-extrabold text-slate-900 text-sm">{pm.name}</span>
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-black bg-slate-900 text-sky-300 border border-slate-700 shadow-xs flex items-center gap-0.5">
+                          #{pm.displayOrder}
+                        </span>
+                      </div>
                       <div className="mt-0.5">{getTypeBadge(pm.type)}</div>
                     </div>
                   </div>
 
-                  {/* Status Toggle Button */}
-                  <button
-                    onClick={() => toggleStatusMutation.mutate({ id: pm.id, isActive: !pm.isActive })}
-                    className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
-                      pm.isActive
-                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                        : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200'
-                    }`}
-                    title={pm.isActive ? 'Nonaktifkan Metode Ini' : 'Aktifkan Metode Ini'}
-                  >
-                    <Power className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    {/* Up / Down Reorder Arrows */}
+                    <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/80">
+                      <button
+                        type="button"
+                        disabled={pm.displayOrder <= 1 || moveMutation.isPending}
+                        onClick={() => moveMutation.mutate({ id: pm.id, direction: 'up' })}
+                        className="p-1 text-slate-500 hover:text-sky-600 disabled:opacity-25 hover:bg-white rounded transition-all cursor-pointer"
+                        title="Geser Urutan Naik (#-1)"
+                      >
+                        <ChevronUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={pm.displayOrder >= (methods?.length || 1) || moveMutation.isPending}
+                        onClick={() => moveMutation.mutate({ id: pm.id, direction: 'down' })}
+                        className="p-1 text-slate-500 hover:text-sky-600 disabled:opacity-25 hover:bg-white rounded transition-all cursor-pointer"
+                        title="Geser Urutan Turun (#+1)"
+                      >
+                        <ChevronDown className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+
+                    {/* Status Toggle Button */}
+                    <button
+                      onClick={() => toggleStatusMutation.mutate({ id: pm.id, isActive: !pm.isActive })}
+                      className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
+                        pm.isActive
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                          : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200'
+                      }`}
+                      title={pm.isActive ? 'Nonaktifkan Metode Ini' : 'Aktifkan Metode Ini'}
+                    >
+                      <Power className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
                 {/* Account Details Box */}
@@ -558,20 +599,32 @@ export const PaymentMethodsPage: React.FC = () => {
               </div>
 
               {/* Display Order & Active status */}
-              <div className="grid grid-cols-2 gap-3 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Urutan Tampil
+                    Nomor Urutan Tampil (Posisi Kartu) <span className="text-rose-500">*</span>
                   </label>
-                  <input
-                    type="number"
-                    value={formData.displayOrder}
-                    onChange={(e) => setFormData({ ...formData, displayOrder: Number(e.target.value) })}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono"
-                  />
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={editingMethod ? (methods?.length || 1) : (methods?.length || 0) + 1}
+                      value={formData.displayOrder}
+                      onChange={(e) => setFormData({ ...formData, displayOrder: Math.max(1, parseInt(e.target.value) || 1) })}
+                      className="w-24 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    />
+                    <span className="text-[11px] text-slate-500">
+                      dari total {methods?.length || 0} metode
+                    </span>
+                  </div>
+                  <span className="text-[10px] text-slate-500 mt-1 block leading-tight">
+                    {editingMethod
+                      ? `Memindahkan ke #${formData.displayOrder} akan otomatis menggeser kartu lain.`
+                      : `Jika diisi misal "2", kartu baru menjadi urutan 2 dan kartu nomor 2 ke atas otomatis bergeser turun +1.`}
+                  </span>
                 </div>
 
-                <div className="flex items-center gap-2 pt-5">
+                <div className="flex items-center gap-2 pt-2 sm:pt-6">
                   <input
                     type="checkbox"
                     id="isActiveCheckbox"

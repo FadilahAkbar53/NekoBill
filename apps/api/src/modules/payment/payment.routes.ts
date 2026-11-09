@@ -13,6 +13,7 @@ router.use(enforceTenantContext);
 router.get('/methods', (req, res, next) => controller.getPaymentMethods(req, res, next));
 router.post('/methods', (req, res, next) => controller.createPaymentMethod(req, res, next));
 router.put('/methods/:id', (req, res, next) => controller.updatePaymentMethod(req, res, next));
+router.patch('/methods/:id/move', (req, res, next) => controller.movePaymentMethod(req, res, next));
 router.patch('/methods/:id/status', (req, res, next) => controller.togglePaymentMethodActive(req, res, next));
 
 // Transactions

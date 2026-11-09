@@ -43,6 +43,19 @@ export class PaymentController {
     }
   }
 
+  async movePaymentMethod(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { direction } = req.body;
+      if (direction !== 'up' && direction !== 'down') {
+        return res.status(400).json({ success: false, message: 'Arah urutan harus up atau down' });
+      }
+      const result = await service.movePaymentMethodOrder(req.tenantId!, req.params.id as string, direction);
+      return res.json({ success: true, message: 'Urutan metode pembayaran berhasil diubah', data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async getPaymentById(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await service.getPaymentById(req.tenantId!, req.params.id as string);
