@@ -15,7 +15,8 @@ import {
   Pencil,
   Save,
   Clock,
-  Network
+  Network,
+  Router
 } from 'lucide-react';
 import { CustomerStatus } from '@isp/shared';
 
@@ -38,7 +39,12 @@ export const CustomerListPage: React.FC = () => {
     village: '',
     district: '',
     packageId: '',
-    notes: ''
+    notes: '',
+    odpId: '',
+    odpPortId: '',
+    deviceModel: '',
+    deviceSerialNumber: '',
+    cableDetails: ''
   });
 
   // Fetch customers
@@ -61,6 +67,14 @@ export const CustomerListPage: React.FC = () => {
     queryFn: async () => (await api.get('/packages', { params: { active: 'true' } })).data.data
   });
 
+  // Fetch ODPs for network port assignment
+  const { data: odpsData } = useQuery({
+    queryKey: ['network-odps'],
+    queryFn: async () => (await api.get('/network/odps')).data.data
+  });
+
+  const selectedEditOdp = odpsData?.find((o: any) => o.id === editForm.odpId);
+
   const updateStatusMutation = useMutation({
     mutationFn: async ({ id, status, reason }: { id: string; status: CustomerStatus; reason?: string }) => {
       await api.patch(`/customers/${id}/status`, { status, reason });
@@ -68,6 +82,7 @@ export const CustomerListPage: React.FC = () => {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+      queryClient.invalidateQueries({ queryKey: ['network-odps'] });
       setActiveCustomerForAction(null);
       setStatusActionReason('');
     }
@@ -79,6 +94,7 @@ export const CustomerListPage: React.FC = () => {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customers'] });
+      queryClient.invalidateQueries({ queryKey: ['network-odps'] });
       setEditingCustomer(null);
     }
   });
@@ -94,8 +110,13 @@ export const CustomerListPage: React.FC = () => {
       rtRw: c.rtRw || '',
       village: c.village || '',
       district: c.district || '',
-      packageId: c.services?.[0]?.packageId || '',
-      notes: c.notes || ''
+      packageId: c.activeService?.packageId || c.services?.[0]?.packageId || '',
+      notes: c.notes || '',
+      odpId: c.activeService?.odpId || '',
+      odpPortId: c.activeService?.odpPortId || '',
+      deviceModel: c.devices?.[0]?.brandModel || '',
+      deviceSerialNumber: c.devices?.[0]?.serialNumber || '',
+      cableDetails: c.devices?.[0]?.cableDetails || ''
     });
   };
 
@@ -228,14 +249,31 @@ export const CustomerListPage: React.FC = () => {
                     </td>
                     <td className="py-4 px-4">
                       {c.activeService?.odpCode ? (
-                        <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-700">
-                          <Wifi className="h-4 w-4 text-sky-600" />
-                          <span>
-                            {c.activeService.odpCode} (Port {c.activeService.portNumber})
-                          </span>
+                        <div>
+                          <div className="flex items-center gap-1.5 font-mono text-xs font-bold text-slate-800">
+                            <Wifi className="h-4 w-4 text-sky-600 flex-shrink-0" />
+                            <span>
+                              {c.activeService.odpCode} (Port {c.activeService.portNumber})
+                            </span>
+                          </div>
+                          {c.devices?.[0] && (
+                            <div className="text-[11px] text-slate-500 font-mono mt-1 flex items-center gap-1.5" title={`SN: ${c.devices[0].serialNumber}`}>
+                              <Router className="h-3 w-3 text-slate-400 flex-shrink-0" />
+                              <span className="font-semibold text-slate-700">{c.devices[0].brandModel}</span>
+                              {c.devices[0].serialNumber && <span className="text-slate-400">• SN: {c.devices[0].serialNumber}</span>}
+                            </div>
+                          )}
                         </div>
                       ) : (
-                        <span className="text-slate-400 italic text-xs">Belum terhubung ODP</span>
+                        <div>
+                          <span className="text-slate-400 italic text-xs">Belum terhubung ODP</span>
+                          {c.devices?.[0] && (
+                            <div className="text-[11px] text-slate-500 font-mono mt-1 flex items-center gap-1.5">
+                              <Router className="h-3 w-3 text-slate-400 flex-shrink-0" />
+                              <span className="font-semibold text-slate-700">{c.devices[0].brandModel}</span>
+                            </div>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="py-4 px-4">{getStatusBadge(c.status)}</td>
@@ -276,7 +314,7 @@ export const CustomerListPage: React.FC = () => {
       {/* MODAL EDIT DATA PELANGGAN */}
       {editingCustomer && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 my-8">
+          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-2xl space-y-4 my-8 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between border-b pb-3 border-slate-100">
               <div>
                 <h3 className="font-bold text-slate-800 text-base flex items-center gap-2">
@@ -395,6 +433,121 @@ export const CustomerListPage: React.FC = () => {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {/* PENUGASAN ODP & PORT JARINGAN FTTH */}
+                <div className="sm:col-span-2 p-3.5 bg-sky-50/50 rounded-xl border border-sky-200/80 space-y-3">
+                  <div className="flex items-center gap-2 border-b border-sky-200/60 pb-2">
+                    <Network className="h-4 w-4 text-sky-600" />
+                    <span className="font-bold text-slate-800 text-xs">Penugasan ODP & Port Distribusi FTTH</span>
+                    <span className="text-[10px] text-sky-700 ml-auto font-medium">Alokasi Titik Fisik Fiber</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Titik Kotak ODP</label>
+                      <select
+                        value={editForm.odpId}
+                        onChange={(e) => {
+                          setEditForm({ ...editForm, odpId: e.target.value, odpPortId: '' });
+                        }}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 shadow-xs"
+                      >
+                        <option value="">-- Belum Terhubung / Lepas ODP --</option>
+                        {odpsData?.map((odp: any) => (
+                          <option key={odp.id} value={odp.id}>
+                            {odp.code} - {odp.name} ({odp.odc?.name || 'ODC Induk'}) [Sisa: {odp.availablePorts}/{odp.totalPorts} port]
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Nomor Port Distribusi</label>
+                      <select
+                        disabled={!editForm.odpId}
+                        value={editForm.odpPortId}
+                        onChange={(e) => setEditForm({ ...editForm, odpPortId: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 shadow-xs disabled:bg-slate-100 disabled:text-slate-400"
+                      >
+                        <option value="">{editForm.odpId ? '-- Pilih Nomor Port --' : '-- Pilih ODP Terlebih Dahulu --'}</option>
+                        {selectedEditOdp?.ports?.map((p: any) => {
+                          const isCurrentPort = p.id === editingCustomer?.activeService?.odpPortId;
+                          const isUsedByOther = p.isUsed && !isCurrentPort;
+                          return (
+                            <option key={p.id} value={p.id} disabled={isUsedByOther}>
+                              Port {p.portNumber} {isCurrentPort ? '(Port Pelanggan Ini Saat Ini)' : isUsedByOther ? '(Terpakai)' : '(Tersedia)'}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  </div>
+
+                  {editForm.odpPortId && selectedEditOdp && (
+                    <div className="text-[11px] text-emerald-800 bg-emerald-100/70 px-3 py-1.5 rounded-lg border border-emerald-300/80 flex items-center justify-between font-medium">
+                      <div className="flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 flex-shrink-0" />
+                        <span>
+                          Terhubung ke ODP: <strong className="font-mono text-emerald-900">{selectedEditOdp.code}</strong> • Port:{' '}
+                          <strong className="font-mono text-emerald-900">
+                            {selectedEditOdp.ports?.find((p: any) => p.id === editForm.odpPortId)?.portNumber}
+                          </strong>
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditForm({ ...editForm, odpPortId: '' })}
+                        className="text-[10px] text-rose-600 hover:underline font-semibold"
+                      >
+                        Lepas Port
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* INFORMASI ALAT & PERANGKAT PELANGGAN */}
+                <div className="sm:col-span-2 p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                  <div className="flex items-center gap-2 border-b border-slate-200/60 pb-2">
+                    <Router className="h-4 w-4 text-sky-600" />
+                    <span className="font-bold text-slate-800 text-xs">Informasi Alat & Perangkat (CPE / ONT)</span>
+                    <span className="text-[10px] text-slate-500 ml-auto">Modem, SN, & Kabel</span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Nama Modem / Merek & Tipe</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: ZTE F609, Huawei HG8245H5..."
+                        value={editForm.deviceModel}
+                        onChange={(e) => setEditForm({ ...editForm, deviceModel: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 shadow-xs"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">Nomor Seri (Serial Number / SN)</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: ZTEGC8923401..."
+                        value={editForm.deviceSerialNumber}
+                        onChange={(e) => setEditForm({ ...editForm, deviceSerialNumber: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono font-semibold focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 uppercase shadow-xs"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block font-bold text-slate-700 mb-1">Informasi Kabel FO / LAN</label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: Dropcore FO 85 meter + LAN Cat6 10 meter"
+                        value={editForm.cableDetails}
+                        onChange={(e) => setEditForm({ ...editForm, cableDetails: e.target.value })}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 shadow-xs"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="sm:col-span-2">

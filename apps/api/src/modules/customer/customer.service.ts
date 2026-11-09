@@ -1,6 +1,6 @@
 import { prisma } from '../../lib/prisma.js';
 import { encryptSensitive, maskNik, decryptSensitive } from '../../lib/crypto.js';
-import { customerRegisterSchema, CustomerStatus, AuditAction } from '@isp/shared';
+import { customerRegisterSchema, CustomerStatus, AuditAction, DeviceOwnership } from '@isp/shared';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
@@ -141,6 +141,22 @@ export class CustomerService {
         });
       }
 
+      // Record Device (Informasi Alat: ONT/Modem, Kabel FO/LAN, Serial Number)
+      if (input.deviceModel || input.deviceSerialNumber || input.cableDetails) {
+        await tx.device.create({
+          data: {
+            tenantId,
+            customerId: customer.id,
+            deviceType: input.deviceType || 'ONT/Modem',
+            brandModel: input.deviceModel ? input.deviceModel.trim() : 'ONT Standar FTTH',
+            serialNumber: input.deviceSerialNumber ? input.deviceSerialNumber.trim() : `SN-${Date.now().toString().slice(-8)}`,
+            macAddress: input.deviceMac ? input.deviceMac.trim() : null,
+            cableDetails: input.cableDetails ? input.cableDetails.trim() : null,
+            ownership: DeviceOwnership.ISP_OWNED
+          }
+        });
+      }
+
       // Record PDP Consent
       await tx.consentRecord.create({
         data: {
@@ -225,9 +241,20 @@ export class CustomerService {
               package: { select: { id: true, name: true, speedMbps: true, monthlyFee: true } },
               odpPort: {
                 include: {
-                  odp: { select: { code: true, name: true } }
+                  odp: { select: { id: true, code: true, name: true } }
                 }
               }
+            }
+          },
+          devices: {
+            select: {
+              id: true,
+              deviceType: true,
+              brandModel: true,
+              serialNumber: true,
+              macAddress: true,
+              cableDetails: true,
+              ownership: true
             }
           }
         },
@@ -246,15 +273,19 @@ export class CustomerService {
         activeService: activeService
           ? {
               id: activeService.id,
+              packageId: activeService.packageId,
               packageName: activeService.package.name,
               speedMbps: activeService.package.speedMbps,
               monthlyFee: activeService.customMonthlyFee || activeService.package.monthlyFee,
-              odpCode: activeService.odpPort?.odp.code || null,
+              odpPortId: activeService.odpPortId || null,
+              odpId: activeService.odpPort?.odp?.id || null,
+              odpCode: activeService.odpPort?.odp?.code || null,
               portNumber: activeService.odpPort?.portNumber || null,
               serviceType: activeService.serviceType,
               status: activeService.status
             }
-          : null
+          : null,
+        devices: c.devices
       };
     });
 
@@ -331,6 +362,11 @@ export class CustomerService {
       notes?: string | null;
       packageId?: string;
       odpPortId?: string | null;
+      deviceModel?: string | null;
+      deviceSerialNumber?: string | null;
+      deviceType?: string | null;
+      deviceMac?: string | null;
+      cableDetails?: string | null;
     },
     staffUserId?: string
   ) {
@@ -376,7 +412,8 @@ export class CustomerService {
         }
 
         // Port change logic:
-        if (input.odpPortId !== undefined && input.odpPortId !== activeService.odpPortId) {
+        const targetPortId = input.odpPortId ? input.odpPortId : null;
+        if (input.odpPortId !== undefined && targetPortId !== activeService.odpPortId) {
           // Free old port
           if (activeService.odpPortId) {
             await tx.odpPort.update({
@@ -385,9 +422,9 @@ export class CustomerService {
             });
           }
           // Claim new port if provided
-          if (input.odpPortId) {
+          if (targetPortId) {
             await tx.odpPort.update({
-              where: { id: input.odpPortId },
+              where: { id: targetPortId },
               data: { isUsed: true, customerServiceId: activeService.id }
             });
           }
@@ -398,9 +435,41 @@ export class CustomerService {
           data: {
             packageId: input.packageId || activeService.packageId,
             customMonthlyFee: newPackageFee,
-            odpPortId: input.odpPortId !== undefined ? input.odpPortId : activeService.odpPortId
+            odpPortId: input.odpPortId !== undefined ? targetPortId : activeService.odpPortId
           }
         });
+      }
+
+      // 3. Handle Device update or creation
+      if (input.deviceModel !== undefined || input.deviceSerialNumber !== undefined || input.cableDetails !== undefined) {
+        const existingDevice = await tx.device.findFirst({
+          where: { customerId: id, tenantId }
+        });
+
+        if (existingDevice) {
+          await tx.device.update({
+            where: { id: existingDevice.id },
+            data: {
+              brandModel: input.deviceModel ? input.deviceModel.trim() : existingDevice.brandModel,
+              serialNumber: input.deviceSerialNumber ? input.deviceSerialNumber.trim() : existingDevice.serialNumber,
+              macAddress: input.deviceMac !== undefined ? (input.deviceMac ? input.deviceMac.trim() : null) : existingDevice.macAddress,
+              cableDetails: input.cableDetails !== undefined ? (input.cableDetails ? input.cableDetails.trim() : null) : existingDevice.cableDetails
+            }
+          });
+        } else if (input.deviceModel || input.deviceSerialNumber || input.cableDetails) {
+          await tx.device.create({
+            data: {
+              tenantId,
+              customerId: id,
+              deviceType: input.deviceType || 'ONT/Modem',
+              brandModel: input.deviceModel ? input.deviceModel.trim() : 'ONT Standar FTTH',
+              serialNumber: input.deviceSerialNumber ? input.deviceSerialNumber.trim() : `SN-${Date.now().toString().slice(-8)}`,
+              macAddress: input.deviceMac ? input.deviceMac.trim() : null,
+              cableDetails: input.cableDetails ? input.cableDetails.trim() : null,
+              ownership: DeviceOwnership.ISP_OWNED
+            }
+          });
+        }
       }
 
       // Record audit log

@@ -14,7 +14,8 @@ import {
   AlertTriangle,
   Clock,
   Check,
-  Info
+  Info,
+  Router
 } from 'lucide-react';
 import { ServiceType, CustomerStatus } from '@isp/shared';
 
@@ -57,6 +58,10 @@ export const CustomerRegisterPage: React.FC = () => {
     initialStatus: CustomerStatus.SURVEY_PENDING, // Default: Menunggu Survei
     odpPortId: '',
     notes: '',
+    deviceModel: '',
+    deviceSerialNumber: '',
+    deviceMac: '',
+    cableDetails: '',
     consentAgreed: false
   });
 
@@ -177,6 +182,10 @@ export const CustomerRegisterPage: React.FC = () => {
                 initialStatus: CustomerStatus.SURVEY_PENDING,
                 odpPortId: '',
                 notes: '',
+                deviceModel: '',
+                deviceSerialNumber: '',
+                deviceMac: '',
+                cableDetails: '',
                 consentAgreed: false
               });
               setPortAssignmentMode('later');
@@ -666,11 +675,92 @@ export const CustomerRegisterPage: React.FC = () => {
           )}
         </div>
 
-        {/* BAGIAN E: Persetujuan Syarat & PDP */}
+        {/* BAGIAN E: Informasi Alat & Perangkat Pelanggan */}
+        <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div className="flex items-center gap-2">
+              <Router className="h-4 w-4 text-sky-600" />
+              <h3 className="font-bold text-slate-800 text-sm">E. Informasi Alat & Perangkat Pelanggan (CPE / ONT)</h3>
+            </div>
+            <span className="text-[11px] font-medium text-slate-400">Data modem, SN, & kabel</span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            {/* Nama Modem / Merek Tipe */}
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Nama Modem / Merek & Tipe
+              </label>
+              <input
+                type="text"
+                placeholder="Contoh: ZTE F609, Huawei HG8245H5, Fiberhome AN5506"
+                value={formData.deviceModel}
+                onChange={(e) => setFormData({ ...formData, deviceModel: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800"
+              />
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Merek dan tipe modem ONT yang dipasang di tempat pelanggan.
+              </span>
+            </div>
+
+            {/* Serial Number (SN) */}
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Nomor Seri Perangkat (Serial Number / SN)
+              </label>
+              <input
+                type="text"
+                placeholder="Contoh: ZTEGC8923401 atau HWTC12345678"
+                value={formData.deviceSerialNumber}
+                onChange={(e) => setFormData({ ...formData, deviceSerialNumber: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono font-semibold focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 uppercase"
+              />
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Barcode nomor seri di belakang modem ONT pelanggan.
+              </span>
+            </div>
+
+            {/* Kabel FO & LAN */}
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Informasi Kabel FO / LAN
+              </label>
+              <input
+                type="text"
+                placeholder="Contoh: Dropcore FO 85 meter + LAN Cat6 10 meter"
+                value={formData.cableDetails}
+                onChange={(e) => setFormData({ ...formData, cableDetails: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-medium focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800"
+              />
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Panjang dan jenis tarikan kabel dropcore FO dari ODP serta kabel LAN.
+              </span>
+            </div>
+
+            {/* MAC Address (Opsional) */}
+            <div>
+              <label className="block font-bold text-slate-700 mb-1">
+                Alamat MAC (MAC Address - Opsional)
+              </label>
+              <input
+                type="text"
+                placeholder="Contoh: 00:1A:2B:3C:4D:5E"
+                value={formData.deviceMac}
+                onChange={(e) => setFormData({ ...formData, deviceMac: e.target.value })}
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 uppercase"
+              />
+              <span className="text-[11px] text-slate-400 mt-1 block">
+                Alamat fisik hardware modem (opsional untuk bind DHCP/PPPoE).
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* BAGIAN F: Persetujuan Syarat & PDP */}
         <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <h3 className="font-bold text-slate-800 text-sm">E. Persetujuan Layanan & Regulasi PDP</h3>
+            <h3 className="font-bold text-slate-800 text-sm">F. Persetujuan Layanan & Regulasi PDP</h3>
           </div>
 
           <div className="p-4 bg-slate-50 rounded-xl border border-slate-100 text-xs text-slate-600 space-y-2">

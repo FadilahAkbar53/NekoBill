@@ -97,7 +97,14 @@ export const customerRegisterSchema = z.object({
   // D. Jaringan awal (opsional saat pendaftaran awal)
   odpPortId: z.string().uuid().optional().nullable(),
 
-  // E. Persetujuan
+  // E. Informasi Alat / Perangkat (ONT/Modem, Kabel FO/LAN, SN)
+  deviceModel: z.string().optional().nullable(),
+  deviceSerialNumber: z.string().optional().nullable(),
+  deviceType: z.string().optional().default('ONT/Modem'),
+  deviceMac: z.string().optional().nullable(),
+  cableDetails: z.string().optional().nullable(),
+
+  // F. Persetujuan
   consentAgreed: z.boolean().refine((val) => val === true, {
     message: 'Persetujuan syarat dan ketentuan wajib dicentang'
   })
