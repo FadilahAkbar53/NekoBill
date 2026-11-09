@@ -14,6 +14,7 @@ import { NetworkPage } from './pages/network/NetworkPage';
 import { PackagesPage } from './pages/packages/PackagesPage';
 import { BillingPage } from './pages/billing/BillingPage';
 import { PaymentsPage } from './pages/payments/PaymentsPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 import { BillingCyclePage } from './pages/billing/BillingCyclePage';
 import { CustomerPortalPage } from './pages/portal/CustomerPortalPage';
 import { ProfileISPPage } from './pages/settings/ProfileISPPage';
@@ -49,6 +50,7 @@ export const App: React.FC = () => {
               <Route path="packages" element={<PackagesPage />} />
               <Route path="billing" element={<BillingPage />} />
               <Route path="payments" element={<PaymentsPage />} />
+              <Route path="reports" element={<ReportsPage />} />
               <Route path="cycles" element={<BillingCyclePage />} />
               <Route path="settings/profile" element={<ProfileISPPage />} />
               <Route path="settings/staff" element={<StaffManagementPage />} />

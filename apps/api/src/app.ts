@@ -15,6 +15,7 @@ import { portalRoutes } from './modules/portal/portal.routes.js';
 import { uploadRoutes } from './modules/upload/upload.routes.js';
 import { tenantRoutes } from './modules/tenant/tenant.routes.js';
 import { staffRoutes } from './modules/staff/staff.routes.js';
+import { reportRoutes } from './modules/report/report.routes.js';
 
 export const app = express();
 
@@ -51,6 +52,7 @@ app.use('/api/portal', portalRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/tenant', tenantRoutes);
 app.use('/api/staff', staffRoutes);
+app.use('/api/reports', reportRoutes);
 
 // Central error handler
 app.use(errorHandler);

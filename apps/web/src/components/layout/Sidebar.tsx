@@ -18,7 +18,8 @@ import {
   User,
   UserCog,
   LogOut,
-  Wallet
+  Wallet,
+  TrendingUp
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -44,6 +45,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
   const canSeePackages = isOwner || isBillingAdmin;
   const canSeeBilling = isOwner || isBillingAdmin;
   const canSeePayments = isOwner || isBillingAdmin;
+  const canSeeReports = isOwner || isBillingAdmin;
   const canSeeCycles = isOwner;
   const canRegisterCustomer = isOwner || isBillingAdmin;
 
@@ -311,6 +313,30 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
           >
             <CreditCard className="h-5 w-5 flex-shrink-0" />
             {!isCollapsed && <span>Kasir & Pembayaran</span>}
+          </NavLink>
+        )}
+
+        {/* Laporan & Rekap - Khusus Owner & Kasir */}
+        {canSeeReports && (
+          <NavLink
+            to="/reports"
+            title="Laporan & Rekap Keuangan"
+            className={({ isActive }) =>
+              isCollapsed
+                ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                      : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                  }`
+                : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                    isActive
+                      ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                      : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+                  }`
+            }
+          >
+            <TrendingUp className="h-5 w-5 flex-shrink-0" />
+            {!isCollapsed && <span>Laporan Keuangan</span>}
           </NavLink>
         )}
 
