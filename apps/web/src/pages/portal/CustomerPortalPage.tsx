@@ -27,6 +27,7 @@ import {
   Smartphone,
   Printer,
   X,
+  XCircle,
   Clock,
   ArrowRight
 } from 'lucide-react';
@@ -719,23 +720,66 @@ export const CustomerPortalPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="pt-1 flex items-center justify-between">
-                        <span className="px-3 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-[11px] font-semibold">
-                          Terkonfirmasi
-                        </span>
+                      <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
+                        <div className="flex items-center justify-between">
+                          {p.status === 'PENDING_VERIFICATION' && (
+                            <span className="px-3 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-[11px] font-semibold flex items-center gap-1.5">
+                              <Clock className="h-3.5 w-3.5 text-amber-600" />
+                              <span>Menunggu Verifikasi Kasir</span>
+                            </span>
+                          )}
 
-                        <button
-                          onClick={() => setSelectedPaymentForPrint({
-                            ...p,
-                            tenant: dashboardData?.tenant,
-                            customer: dashboardData?.customer
-                          })}
-                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
-                          title="Cetak Kuitansi Resmi"
-                        >
-                          <Printer className="h-3 w-3" />
-                          <span>Kuitansi</span>
-                        </button>
+                          {p.status === 'REJECTED' && (
+                            <span className="px-3 py-1 bg-rose-50 text-rose-800 border border-rose-200 rounded-full text-[11px] font-bold flex items-center gap-1.5">
+                              <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                              <span>Laporan Ditolak</span>
+                            </span>
+                          )}
+
+                          {p.status === 'CONFIRMED' && (
+                            <span className="px-3 py-1 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-[11px] font-semibold flex items-center gap-1.5">
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Terkonfirmasi Lunas</span>
+                            </span>
+                          )}
+
+                          {(p.status === 'VOID' || p.isVoided) && (
+                            <span className="px-3 py-1 bg-slate-100 text-slate-600 border border-slate-200 rounded-full text-[11px] font-semibold">
+                              Dibatalkan (VOID)
+                            </span>
+                          )}
+
+                          {p.status === 'CONFIRMED' && (
+                            <button
+                              onClick={() => setSelectedPaymentForPrint({
+                                ...p,
+                                tenant: dashboardData?.tenant,
+                                customer: dashboardData?.customer
+                              })}
+                              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-all"
+                              title="Cetak Kuitansi Resmi"
+                            >
+                              <Printer className="h-3 w-3" />
+                              <span>Kuitansi</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {/* If Rejected: Show Warning Box with Rejection Reason */}
+                        {p.status === 'REJECTED' && (
+                          <div className="p-3 bg-rose-50 border border-rose-200/80 rounded-xl text-xs space-y-1">
+                            <span className="font-bold text-rose-900 block flex items-center gap-1">
+                              <AlertCircle className="h-3.5 w-3.5 text-rose-600" />
+                              <span>Alasan Penolakan Kasir:</span>
+                            </span>
+                            <p className="text-[11px] text-rose-700 italic">
+                              "{p.rejectionReason || 'Bukti transfer tidak valid atau dana tidak ditemukan di mutasi bank.'}"
+                            </p>
+                            <div className="pt-1 text-[11px] text-slate-500">
+                              Silakan periksa kembali mutasi rekening Anda atau lakukan pembayaran ulang.
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   ))

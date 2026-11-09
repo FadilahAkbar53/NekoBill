@@ -136,6 +136,12 @@ export const voidPaymentSchema = z.object({
   reason: z.string().min(5, 'Alasan pembatalan (void) minimal 5 karakter')
 });
 
+export const verifyPaymentSchema = z.object({
+  action: z.enum(['CONFIRM', 'REJECT']),
+  rejectionReason: z.string().optional(),
+  notes: z.string().optional()
+});
+
 export const billingCycleConfigSchema = z.object({
   regionId: z.string().uuid().optional().nullable(),
   mode: z.nativeEnum(BillingCycleMode).default(BillingCycleMode.FIXED_DATE),

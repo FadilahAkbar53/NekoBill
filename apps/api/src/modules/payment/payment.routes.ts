@@ -18,6 +18,7 @@ router.patch('/methods/:id/status', (req, res, next) => controller.togglePayment
 
 // Transactions
 router.post('/record', (req, res, next) => controller.recordCashierPayment(req, res, next));
+router.post('/:id/verify', (req, res, next) => controller.verifyReportedPayment(req, res, next));
 router.post('/:id/void', (req, res, next) => controller.voidPayment(req, res, next));
 router.get('/logs', (req, res, next) => controller.getPaymentLogs(req, res, next));
 router.get('/:id', (req, res, next) => controller.getPaymentById(req, res, next));

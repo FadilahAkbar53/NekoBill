@@ -1,6 +1,11 @@
 import { Request, Response, NextFunction } from 'express';
 import { PaymentService } from './payment.service.js';
-import { cashierPaymentRecordSchema, voidPaymentSchema, PaymentStatus } from '@isp/shared';
+import {
+  cashierPaymentRecordSchema,
+  voidPaymentSchema,
+  verifyPaymentSchema,
+  PaymentStatus
+} from '@isp/shared';
 
 const service = new PaymentService();
 
@@ -86,6 +91,28 @@ export class PaymentController {
       return res.json({
         success: true,
         message: 'Pembayaran berhasil dibatalkan (void)',
+        data: result
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async verifyReportedPayment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const validated = verifyPaymentSchema.parse(req.body);
+      const result = await service.verifyReportedPayment(
+        req.tenantId!,
+        req.params.id as string,
+        validated,
+        req.user!.userId
+      );
+      return res.json({
+        success: true,
+        message:
+          validated.action === 'CONFIRM'
+            ? 'Pembayaran berhasil diverifikasi dan tagihan telah diperbarui'
+            : 'Laporan pembayaran berhasil ditolak',
         data: result
       });
     } catch (error) {

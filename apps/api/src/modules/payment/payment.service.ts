@@ -445,6 +445,170 @@ export class PaymentService {
   }
 
   // -------------------------------------------------------------
+  // VERIFY / REJECT CUSTOMER REPORTED PAYMENT (Jalur B)
+  // -------------------------------------------------------------
+  async verifyReportedPayment(
+    tenantId: string,
+    paymentId: string,
+    input: { action: 'CONFIRM' | 'REJECT'; rejectionReason?: string; notes?: string },
+    cashierUserId: string
+  ) {
+    const payment = await prisma.payment.findUnique({
+      where: { id: paymentId, tenantId },
+      include: {
+        customer: true,
+        allocations: {
+          include: { invoice: true }
+        }
+      }
+    });
+
+    if (!payment) throw new Error('Data pembayaran tidak ditemukan');
+    if (payment.status !== PaymentStatus.PENDING_VERIFICATION) {
+      throw new Error(`Pembayaran ini tidak dapat diverifikasi karena berstatus ${payment.status}`);
+    }
+
+    const now = new Date();
+
+    return prisma.$transaction(async (tx) => {
+      if (input.action === 'CONFIRM') {
+        // 1. Update each allocated invoice
+        for (const alloc of payment.allocations) {
+          const inv = alloc.invoice;
+          const newPaidAmount = inv.paidAmount + alloc.amount;
+          const newRemainingAmount = Math.max(0, inv.totalAmount - newPaidAmount);
+          const newStatus =
+            newRemainingAmount === 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
+
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              paidAmount: newPaidAmount,
+              remainingAmount: newRemainingAmount,
+              status: newStatus
+            }
+          });
+        }
+
+        // 2. Mark payment as CONFIRMED
+        const updated = await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: PaymentStatus.CONFIRMED,
+            confirmedAt: now,
+            confirmedByUserId: cashierUserId,
+            notes: input.notes ? input.notes.trim() : payment.notes
+          }
+        });
+
+        // 3. Reactivate customer if isolated and all overdue unpaid invoices are cleared
+        if (payment.customer.status === CustomerStatus.ISOLATED) {
+          const remainingUnpaidCount = await tx.invoice.count({
+            where: {
+              tenantId,
+              customerId: payment.customer.id,
+              status: { in: [InvoiceStatus.ISSUED, InvoiceStatus.OVERDUE, InvoiceStatus.PARTIALLY_PAID] }
+            }
+          });
+
+          if (remainingUnpaidCount === 0) {
+            await tx.customer.update({
+              where: { id: payment.customer.id },
+              data: { status: CustomerStatus.ACTIVE }
+            });
+
+            await tx.customerService.updateMany({
+              where: { customerId: payment.customer.id },
+              data: { status: CustomerStatus.ACTIVE }
+            });
+
+            await tx.auditLog.create({
+              data: {
+                tenantId,
+                userId: cashierUserId,
+                action: AuditAction.UPDATE,
+                entity: 'CUSTOMER',
+                entityId: payment.customer.id,
+                details: JSON.stringify({ reason: 'Auto-reactivated after reported payment confirmed' })
+              }
+            });
+          }
+        }
+
+        // 4. Audit Log & Event
+        await tx.paymentEvent.create({
+          data: {
+            tenantId,
+            paymentId: payment.id,
+            action: AuditAction.UPDATE,
+            actorUserId: cashierUserId,
+            notes: 'Kasir memverifikasi dan menyetujui bukti pembayaran pelanggan',
+            previousState: JSON.stringify({ status: PaymentStatus.PENDING_VERIFICATION }),
+            newState: JSON.stringify({ status: PaymentStatus.CONFIRMED, confirmedBy: cashierUserId })
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: cashierUserId,
+            action: AuditAction.UPDATE,
+            entity: 'PAYMENT',
+            entityId: payment.id,
+            details: JSON.stringify({ action: 'CONFIRMED', receiptNumber: payment.receiptNumber, amount: payment.amount })
+          }
+        });
+
+        return updated;
+      } else {
+        // REJECT (Bukti palsu / salah nominal / tidak masuk mutasi bank)
+        if (!input.rejectionReason || input.rejectionReason.trim().length < 3) {
+          throw new Error('Alasan penolakan wajib diisi (minimal 3 karakter)');
+        }
+
+        const reason = input.rejectionReason.trim();
+
+        // 1. Mark payment as REJECTED (Invoices stay untouched/unpaid!)
+        const updated = await tx.payment.update({
+          where: { id: payment.id },
+          data: {
+            status: PaymentStatus.REJECTED,
+            rejectionReason: reason,
+            confirmedAt: now,
+            confirmedByUserId: cashierUserId
+          }
+        });
+
+        // 2. Audit Log & Event
+        await tx.paymentEvent.create({
+          data: {
+            tenantId,
+            paymentId: payment.id,
+            action: AuditAction.UPDATE,
+            actorUserId: cashierUserId,
+            notes: `Kasir menolak bukti pembayaran. Alasan: ${reason}`,
+            previousState: JSON.stringify({ status: PaymentStatus.PENDING_VERIFICATION }),
+            newState: JSON.stringify({ status: PaymentStatus.REJECTED, rejectionReason: reason })
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: cashierUserId,
+            action: AuditAction.UPDATE,
+            entity: 'PAYMENT',
+            entityId: payment.id,
+            details: JSON.stringify({ action: 'REJECTED', reason, receiptNumber: payment.receiptNumber })
+          }
+        });
+
+        return updated;
+      }
+    });
+  }
+
+  // -------------------------------------------------------------
   // PAYMENT DETAIL (RECEIPT) & LOGS
   // -------------------------------------------------------------
   async getPaymentById(tenantId: string, id: string) {
