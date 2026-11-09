@@ -11,15 +11,18 @@ import {
   Receipt,
   RotateCcw,
   ShieldCheck,
-  Building2
+  Building2,
+  Printer
 } from 'lucide-react';
 import { PaymentMethodType, PaymentStatus } from '@isp/shared';
+import { ReceiptPrintModal } from '../../components/documents/ReceiptPrintModal';
 
 export const PaymentsPage: React.FC = () => {
   const queryClient = useQueryClient();
   const [showRecordModal, setShowRecordModal] = useState(false);
   const [showVoidModal, setShowVoidModal] = useState(false);
   const [selectedPaymentForVoid, setSelectedPaymentForVoid] = useState<any | null>(null);
+  const [selectedPaymentForPrint, setSelectedPaymentForPrint] = useState<any | null>(null);
   const [voidReason, setVoidReason] = useState('');
 
   // Payment record form state
@@ -61,8 +64,8 @@ export const PaymentsPage: React.FC = () => {
 
   // Mutations
   const recordPaymentMutation = useMutation({
-    mutationFn: async (payload: any) => api.post('/payments/record', payload),
-    onSuccess: () => {
+    mutationFn: async (payload: any) => (await api.post('/payments/record', payload)).data.data,
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ['payment-logs'] });
       queryClient.invalidateQueries({ queryKey: ['invoices'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
@@ -71,6 +74,9 @@ export const PaymentsPage: React.FC = () => {
       setSelectedInvoiceId('');
       setPaymentAmount(0);
       setPaymentNotes('');
+      if (data) {
+        setSelectedPaymentForPrint(data);
+      }
     }
   });
 
@@ -169,17 +175,28 @@ export const PaymentsPage: React.FC = () => {
                       )}
                     </td>
                     <td className="py-4 px-4 text-right">
-                      {!pay.isVoided && (
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
-                          onClick={() => {
-                            setSelectedPaymentForVoid(pay);
-                            setShowVoidModal(true);
-                          }}
-                          className="px-3 py-1.5 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                          onClick={() => setSelectedPaymentForPrint(pay)}
+                          className="flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                          title="Cetak Kuitansi Resmi / Struk Thermal"
                         >
-                          Batalkan (Void)
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>Kuitansi</span>
                         </button>
-                      )}
+
+                        {!pay.isVoided && (
+                          <button
+                            onClick={() => {
+                              setSelectedPaymentForVoid(pay);
+                              setShowVoidModal(true);
+                            }}
+                            className="px-2.5 py-1.5 text-rose-600 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            Void
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -367,6 +384,14 @@ export const PaymentsPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal Cetak Kuitansi Resmi */}
+      {selectedPaymentForPrint && (
+        <ReceiptPrintModal
+          payment={selectedPaymentForPrint}
+          onClose={() => setSelectedPaymentForPrint(null)}
+        />
       )}
     </div>
   );

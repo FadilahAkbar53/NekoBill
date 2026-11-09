@@ -30,6 +30,8 @@ import {
   Clock,
   ArrowRight
 } from 'lucide-react';
+import { InvoicePrintModal } from '../../components/documents/InvoicePrintModal';
+import { ReceiptPrintModal } from '../../components/documents/ReceiptPrintModal';
 
 export const CustomerPortalPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -47,6 +49,8 @@ export const CustomerPortalPage: React.FC = () => {
 
   const [showInvoiceDetailModal, setShowInvoiceDetailModal] = useState(false);
   const [selectedInvoiceForDetail, setSelectedInvoiceForDetail] = useState<any | null>(null);
+  const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState<any | null>(null);
+  const [selectedPaymentForPrint, setSelectedPaymentForPrint] = useState<any | null>(null);
 
   const [showReportModal, setShowReportModal] = useState(false);
   const [selectedInvoiceForReport, setSelectedInvoiceForReport] = useState<any | null>(null);
@@ -315,17 +319,31 @@ export const CustomerPortalPage: React.FC = () => {
                         <span className="text-[11px] text-slate-400 block">Sisa Tagihan:</span>
                         <span className="text-sm font-extrabold text-rose-600">{formatRupiah(inv.remainingAmount)}</span>
                       </div>
-                      <button
-                        onClick={() => {
-                          setSelectedInvoiceForReport(inv);
-                          setReportAmount(inv.remainingAmount);
-                          setShowReportModal(true);
-                        }}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
-                      >
-                        <CreditCard className="h-3.5 w-3.5" />
-                        <span>Konfirmasi Bayar</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setSelectedInvoiceForPrint({
+                            ...inv,
+                            tenant: dashboardData?.tenant,
+                            customer: dashboardData?.customer
+                          })}
+                          className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl text-xs flex items-center gap-1.5 transition-all cursor-pointer"
+                          title="Lihat / Cetak Invoice"
+                        >
+                          <Printer className="h-3.5 w-3.5" />
+                          <span>Invoice</span>
+                        </button>
+                        <button
+                          onClick={() => {
+                            setSelectedInvoiceForReport(inv);
+                            setReportAmount(inv.remainingAmount);
+                            setShowReportModal(true);
+                          }}
+                          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-sm flex items-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <CreditCard className="h-3.5 w-3.5" />
+                          <span>Konfirmasi Bayar</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))
@@ -616,27 +634,42 @@ export const CustomerPortalPage: React.FC = () => {
 
                         {/* Status Badge below matching Image 3 */}
                         <div className="pt-1 flex items-center justify-between">
-                          {isPaid ? (
-                            <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-full text-xs font-semibold">
-                              Sudah Bayar
-                            </span>
-                          ) : (
-                            <div className="flex items-center gap-2">
-                              <span className="px-3 py-1 bg-rose-50 text-rose-700 border border-rose-200/60 rounded-full text-xs font-bold">
-                                Belum Bayar
+                          <div className="flex items-center gap-2">
+                            {isPaid ? (
+                              <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200/60 rounded-full text-xs font-semibold">
+                                Sudah Bayar
                               </span>
-                              <button
-                                onClick={() => {
-                                  setSelectedInvoiceForReport(inv);
-                                  setReportAmount(inv.remainingAmount);
-                                  setShowReportModal(true);
-                                }}
-                                className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-semibold cursor-pointer"
-                              >
-                                Bayar
-                              </button>
-                            </div>
-                          )}
+                            ) : (
+                              <div className="flex items-center gap-2">
+                                <span className="px-3 py-1 bg-rose-50 text-rose-700 border border-rose-200/60 rounded-full text-xs font-bold">
+                                  Belum Bayar
+                                </span>
+                                <button
+                                  onClick={() => {
+                                    setSelectedInvoiceForReport(inv);
+                                    setReportAmount(inv.remainingAmount);
+                                    setShowReportModal(true);
+                                  }}
+                                  className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-full text-xs font-semibold cursor-pointer"
+                                >
+                                  Bayar
+                                </button>
+                              </div>
+                            )}
+
+                            <button
+                              onClick={() => setSelectedInvoiceForPrint({
+                                ...inv,
+                                tenant: dashboardData?.tenant,
+                                customer: dashboardData?.customer
+                              })}
+                              className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                              title="Cetak / Simpan PDF Invoice"
+                            >
+                              <Printer className="h-3 w-3" />
+                              <span>Cetak</span>
+                            </button>
+                          </div>
 
                           <span className="text-[11px] font-mono text-slate-400">
                             {inv.invoiceNumber}
@@ -690,6 +723,19 @@ export const CustomerPortalPage: React.FC = () => {
                         <span className="px-3 py-0.5 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-full text-[11px] font-semibold">
                           Terkonfirmasi
                         </span>
+
+                        <button
+                          onClick={() => setSelectedPaymentForPrint({
+                            ...p,
+                            tenant: dashboardData?.tenant,
+                            customer: dashboardData?.customer
+                          })}
+                          className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-full text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                          title="Cetak Kuitansi Resmi"
+                        >
+                          <Printer className="h-3 w-3" />
+                          <span>Kuitansi</span>
+                        </button>
                       </div>
                     </div>
                   ))
@@ -1134,6 +1180,22 @@ export const CustomerPortalPage: React.FC = () => {
           </button>
         </div>
       </nav>
+
+      {/* Modal Cetak Invoice Pelanggan */}
+      {selectedInvoiceForPrint && (
+        <InvoicePrintModal
+          invoice={selectedInvoiceForPrint}
+          onClose={() => setSelectedInvoiceForPrint(null)}
+        />
+      )}
+
+      {/* Modal Cetak Kuitansi Pembayaran */}
+      {selectedPaymentForPrint && (
+        <ReceiptPrintModal
+          payment={selectedPaymentForPrint}
+          onClose={() => setSelectedPaymentForPrint(null)}
+        />
+      )}
     </div>
   );
 };

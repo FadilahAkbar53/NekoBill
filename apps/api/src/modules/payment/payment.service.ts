@@ -60,6 +60,37 @@ export class PaymentService {
     });
   }
 
+  async updatePaymentMethod(
+    tenantId: string,
+    id: string,
+    data: {
+      name?: string;
+      type?: PaymentMethodType;
+      provider?: string | null;
+      accountNumber?: string | null;
+      accountHolder?: string | null;
+      qrImageUrl?: string | null;
+      instructions?: string | null;
+      displayOrder?: number;
+      isActive?: boolean;
+    }
+  ) {
+    return prisma.paymentMethod.update({
+      where: { id, tenantId },
+      data: {
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.type !== undefined && { type: data.type }),
+        ...(data.provider !== undefined && { provider: data.provider }),
+        ...(data.accountNumber !== undefined && { accountNumber: data.accountNumber }),
+        ...(data.accountHolder !== undefined && { accountHolder: data.accountHolder }),
+        ...(data.qrImageUrl !== undefined && { qrImageUrl: data.qrImageUrl }),
+        ...(data.instructions !== undefined && { instructions: data.instructions }),
+        ...(data.displayOrder !== undefined && { displayOrder: data.displayOrder }),
+        ...(data.isActive !== undefined && { isActive: data.isActive })
+      }
+    });
+  }
+
   // -------------------------------------------------------------
   // CASHIER RECORD PAYMENT (Jalur A)
   // -------------------------------------------------------------
@@ -287,8 +318,54 @@ export class PaymentService {
   }
 
   // -------------------------------------------------------------
-  // PAYMENT LOGS & AUDIT TRAIL
+  // PAYMENT DETAIL (RECEIPT) & LOGS
   // -------------------------------------------------------------
+  async getPaymentById(tenantId: string, id: string) {
+    const payment = await prisma.payment.findUnique({
+      where: { id, tenantId },
+      include: {
+        customer: {
+          select: {
+            id: true,
+            customerNumber: true,
+            fullName: true,
+            phone: true,
+            installationAddress: true,
+            rtRw: true,
+            village: true,
+            district: true
+          }
+        },
+        allocations: {
+          include: {
+            invoice: {
+              include: {
+                items: true
+              }
+            }
+          }
+        },
+        tenant: {
+          select: {
+            name: true,
+            phone: true,
+            email: true,
+            address: true,
+            logoUrl: true,
+            invoiceHeader: true,
+            invoiceFooter: true
+          }
+        },
+        events: {
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
+    if (!payment) throw new Error('Pembayaran tidak ditemukan');
+    return payment;
+  }
+
   async getPaymentLogs(
     tenantId: string,
     query: {
@@ -323,13 +400,32 @@ export class PaymentService {
         take: limit,
         include: {
           customer: {
-            select: { id: true, customerNumber: true, fullName: true, phone: true }
+            select: {
+              id: true,
+              customerNumber: true,
+              fullName: true,
+              phone: true,
+              installationAddress: true,
+              village: true,
+              district: true
+            }
           },
           allocations: {
             include: {
               invoice: {
-                select: { id: true, invoiceNumber: true, billingPeriod: true }
+                select: { id: true, invoiceNumber: true, billingPeriod: true, totalAmount: true, remainingAmount: true }
               }
+            }
+          },
+          tenant: {
+            select: {
+              name: true,
+              phone: true,
+              email: true,
+              address: true,
+              logoUrl: true,
+              invoiceHeader: true,
+              invoiceFooter: true
             }
           },
           events: {

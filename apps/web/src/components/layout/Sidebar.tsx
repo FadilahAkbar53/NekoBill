@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   User,
   UserCog,
-  LogOut
+  LogOut,
+  Wallet
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -390,6 +391,28 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onToggleCollapse 
             >
               <Building2 className="h-5 w-5 flex-shrink-0 text-amber-400" />
               {!isCollapsed && <span>Profil ISP</span>}
+            </NavLink>
+
+            {/* Metode Pembayaran */}
+            <NavLink
+              to="/settings/payment-methods"
+              title="Metode Pembayaran"
+              className={({ isActive }) =>
+                isCollapsed
+                  ? `h-10 w-10 mx-auto flex items-center justify-center rounded-xl transition-all ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-md shadow-sky-600/40'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800/80'
+                    }`
+                  : `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition-all ${
+                      isActive
+                        ? 'bg-sky-600 text-white shadow-sm shadow-sky-600/30'
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+                    }`
+              }
+            >
+              <Wallet className="h-5 w-5 flex-shrink-0 text-emerald-400" />
+              {!isCollapsed && <span>Metode Pembayaran</span>}
             </NavLink>
           </>
         )}

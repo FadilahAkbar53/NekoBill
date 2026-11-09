@@ -34,6 +34,24 @@ export class PaymentController {
     }
   }
 
+  async updatePaymentMethod(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.updatePaymentMethod(req.tenantId!, req.params.id as string, req.body);
+      return res.json({ success: true, message: 'Metode pembayaran berhasil diperbarui', data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getPaymentById(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.getPaymentById(req.tenantId!, req.params.id as string);
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async recordCashierPayment(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = cashierPaymentRecordSchema.parse(req.body);

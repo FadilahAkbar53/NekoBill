@@ -297,9 +297,32 @@ export class BillingService {
         take: limit,
         include: {
           customer: {
-            select: { id: true, customerNumber: true, fullName: true, phone: true }
+            select: {
+              id: true,
+              customerNumber: true,
+              fullName: true,
+              phone: true,
+              installationAddress: true,
+              village: true,
+              district: true
+            }
           },
-          items: true
+          items: true,
+          tenant: {
+            select: {
+              name: true,
+              phone: true,
+              email: true,
+              address: true,
+              logoUrl: true,
+              invoiceHeader: true,
+              invoiceFooter: true,
+              paymentMethods: {
+                where: { isActive: true },
+                orderBy: { displayOrder: 'asc' }
+              }
+            }
+          }
         },
         orderBy: { issueDate: 'desc' }
       })
@@ -338,7 +361,11 @@ export class BillingService {
             address: true,
             logoUrl: true,
             invoiceHeader: true,
-            invoiceFooter: true
+            invoiceFooter: true,
+            paymentMethods: {
+              where: { isActive: true },
+              orderBy: { displayOrder: 'asc' }
+            }
           }
         }
       }

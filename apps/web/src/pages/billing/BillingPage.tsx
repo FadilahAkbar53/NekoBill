@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Receipt, Play, Search, AlertCircle, CheckCircle2, Clock, Eye, ShieldAlert } from 'lucide-react';
+import { Receipt, Play, Search, AlertCircle, CheckCircle2, Clock, Eye, ShieldAlert, Printer } from 'lucide-react';
 import { InvoiceStatus } from '@isp/shared';
+import { InvoicePrintModal } from '../../components/documents/InvoicePrintModal';
 
 export const BillingPage: React.FC = () => {
   const queryClient = useQueryClient();
@@ -10,6 +11,7 @@ export const BillingPage: React.FC = () => {
   const [selectedStatus, setSelectedStatus] = useState<string>('');
   const [showGenerateModal, setShowGenerateModal] = useState(false);
   const [selectedInvoiceForDetail, setSelectedInvoiceForDetail] = useState<any | null>(null);
+  const [selectedInvoiceForPrint, setSelectedInvoiceForPrint] = useState<any | null>(null);
 
   const now = new Date();
   const currentPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -156,13 +158,22 @@ export const BillingPage: React.FC = () => {
                     <td className="py-4 px-4 text-slate-600 text-sm">{new Date(inv.dueDate).toLocaleDateString('id-ID')}</td>
                     <td className="py-4 px-4">{getStatusBadge(inv.status)}</td>
                     <td className="py-4 px-4 text-right">
-                      <button
-                        onClick={() => setSelectedInvoiceForDetail(inv)}
-                        className="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-all"
-                        title="Lihat Detail Invoice"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          onClick={() => setSelectedInvoiceForDetail(inv)}
+                          className="p-2 text-slate-500 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-all"
+                          title="Lihat Detail Invoice"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => setSelectedInvoiceForPrint(inv)}
+                          className="p-2 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition-all"
+                          title="Cetak / Ekspor PDF"
+                        >
+                          <Printer className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -307,7 +318,18 @@ export const BillingPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="pt-2 flex justify-end">
+            <div className="pt-2 flex justify-between items-center">
+              <button
+                onClick={() => {
+                  setSelectedInvoiceForPrint(selectedInvoiceForDetail);
+                  setSelectedInvoiceForDetail(null);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
+              >
+                <Printer className="h-4 w-4" />
+                <span>Cetak / Ekspor PDF</span>
+              </button>
+
               <button
                 onClick={() => setSelectedInvoiceForDetail(null)}
                 className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold"
@@ -317,6 +339,14 @@ export const BillingPage: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Modal Cetak / Ekspor PDF Invoice */}
+      {selectedInvoiceForPrint && (
+        <InvoicePrintModal
+          invoice={selectedInvoiceForPrint}
+          onClose={() => setSelectedInvoiceForPrint(null)}
+        />
       )}
     </div>
   );
