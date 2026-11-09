@@ -560,7 +560,7 @@ export const CustomerRegisterPage: React.FC = () => {
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-4 text-xs">
               {/* Step 1: Dropdown ODP */}
               <div>
-                <label className="block font-bold text-slate-800 mb-1.5 flex items-center justify-between">
+                <label className="font-bold text-slate-800 mb-1.5 flex items-center justify-between">
                   <span>1. Pilih Titik Kotak ODP Terdekat</span>
                   <span className="text-[11px] font-normal text-slate-500">
                     Total: {odpsData?.length || 0} ODP terpasang
