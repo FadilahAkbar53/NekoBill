@@ -178,6 +178,7 @@ export const StaffManagementPage: React.FC = () => {
               );
               return;
             }
+            resetCreateForm();
             setShowCreateModal(true);
           }}
           className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer ${
@@ -379,7 +380,10 @@ export const StaffManagementPage: React.FC = () => {
                 </p>
               </div>
               <button
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => {
+                  setShowCreateModal(false);
+                  resetCreateForm();
+                }}
                 className="p-1 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -387,6 +391,7 @@ export const StaffManagementPage: React.FC = () => {
             </div>
 
             <form
+              autoComplete="off"
               onSubmit={(e) => {
                 e.preventDefault();
                 const trimmedName = createName.trim();
@@ -420,6 +425,11 @@ export const StaffManagementPage: React.FC = () => {
               }}
               className="space-y-3.5"
             >
+              {/* Anti-Autofill Honeypot Decoys to prevent Chrome/Edge from injecting saved credentials */}
+              <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>
+                <input type="text" name="fake_username_anti_autofill" tabIndex={-1} autoComplete="off" defaultValue="" />
+                <input type="password" name="fake_password_anti_autofill" tabIndex={-1} autoComplete="new-password" defaultValue="" />
+              </div>
               {/* Kategori Peran (Pilihan Kasir vs Teknisi) */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">
@@ -486,6 +496,8 @@ export const StaffManagementPage: React.FC = () => {
                 </div>
                 <input
                   type="text"
+                  name="staff_new_fullname_unique"
+                  autoComplete="off"
                   required
                   minLength={3}
                   maxLength={70}
@@ -508,6 +520,12 @@ export const StaffManagementPage: React.FC = () => {
                 </div>
                 <input
                   type="email"
+                  name="staff_new_email_unique"
+                  id="staff_new_email_unique"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck="false"
                   required
                   maxLength={100}
                   placeholder="misal: ahmad.kasir@isp.net"
@@ -529,6 +547,9 @@ export const StaffManagementPage: React.FC = () => {
                 </div>
                 <input
                   type="password"
+                  name="staff_new_password_unique"
+                  id="staff_new_password_unique"
+                  autoComplete="new-password"
                   required
                   minLength={6}
                   maxLength={64}
@@ -560,6 +581,8 @@ export const StaffManagementPage: React.FC = () => {
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={15}
+                  name="staff_new_phone_unique"
+                  autoComplete="off"
                   placeholder="misal: 081234567890"
                   value={createPhone}
                   onChange={(e) => {
@@ -585,7 +608,10 @@ export const StaffManagementPage: React.FC = () => {
               <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
+                  onClick={() => {
+                    setShowCreateModal(false);
+                    resetCreateForm();
+                  }}
                   className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
                 >
                   Batal
@@ -613,7 +639,11 @@ export const StaffManagementPage: React.FC = () => {
                 <p className="text-slate-400 text-[11px] font-mono">{selectedStaffForEdit.email}</p>
               </div>
               <button
-                onClick={() => setShowEditModal(false)}
+                onClick={() => {
+                  setShowEditModal(false);
+                  setSelectedStaffForEdit(null);
+                  setEditNewPassword('');
+                }}
                 className="p-1 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
               >
                 <X className="h-5 w-5" />
@@ -621,6 +651,7 @@ export const StaffManagementPage: React.FC = () => {
             </div>
 
             <form
+              autoComplete="off"
               onSubmit={(e) => {
                 e.preventDefault();
                 const trimmedName = editName.trim();
@@ -652,6 +683,11 @@ export const StaffManagementPage: React.FC = () => {
               }}
               className="space-y-3.5"
             >
+              {/* Anti-Autofill Honeypot Decoys to prevent Chrome/Edge from injecting saved credentials */}
+              <div className="hidden" aria-hidden="true" style={{ display: 'none' }}>
+                <input type="text" name="fake_username_anti_autofill_edit" tabIndex={-1} autoComplete="off" defaultValue="" />
+                <input type="password" name="fake_password_anti_autofill_edit" tabIndex={-1} autoComplete="new-password" defaultValue="" />
+              </div>
               {/* Kategori Peran */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">Kategori Peran Staf</label>
@@ -714,6 +750,8 @@ export const StaffManagementPage: React.FC = () => {
                 </div>
                 <input
                   type="text"
+                  name="staff_edit_fullname_unique"
+                  autoComplete="off"
                   required
                   minLength={3}
                   maxLength={70}
@@ -742,6 +780,8 @@ export const StaffManagementPage: React.FC = () => {
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={15}
+                  name="staff_edit_phone_unique"
+                  autoComplete="off"
                   placeholder="misal: 081234567890"
                   value={editPhone}
                   onChange={(e) => {
@@ -787,6 +827,8 @@ export const StaffManagementPage: React.FC = () => {
                 </div>
                 <input
                   type="password"
+                  name="staff_edit_new_password_unique"
+                  autoComplete="new-password"
                   minLength={6}
                   maxLength={64}
                   placeholder="Masukkan password baru jika ingin diganti (min. 6 karakter)"
@@ -799,7 +841,11 @@ export const StaffManagementPage: React.FC = () => {
               <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
                 <button
                   type="button"
-                  onClick={() => setShowEditModal(false)}
+                  onClick={() => {
+                    setShowEditModal(false);
+                    setSelectedStaffForEdit(null);
+                    setEditNewPassword('');
+                  }}
                   className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
                 >
                   Batal

@@ -164,6 +164,8 @@ export const RegisterTenantPage: React.FC = () => {
                 </label>
                 <input
                   type="password"
+                  name="tenant_reg_password"
+                  autoComplete="new-password"
                   required
                   placeholder="Minimal 8 karakter"
                   value={formData.password}
