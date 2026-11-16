@@ -241,19 +241,25 @@ export const ProfileISPPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5">Nomor WhatsApp Operasional ISP</label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block font-bold text-slate-700">Nomor WhatsApp Operasional ISP</label>
+                    <span className="text-[10px] text-slate-400 font-mono">{formData.phone.length}/15</span>
+                  </div>
                   <div className="relative">
                     <Phone className="h-4 w-4 absolute left-3.5 top-3 text-slate-400" />
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength={15}
                       required
                       value={formData.phone}
-                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^0-9]/g, '').slice(0, 15) })}
                       placeholder="misal: 081234567890"
                       className="w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800"
                     />
                   </div>
-                  <span className="text-[10px] text-slate-400 mt-1 block">Digunakan untuk nomor pengirim reminder WhatsApp</span>
+                  <span className="text-[10px] text-slate-400 mt-1 block">Hanya angka (10-15 digit), nomor pengirim reminder WhatsApp</span>
                 </div>
 
                 <div>
@@ -317,19 +323,25 @@ export const ProfileISPPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1">
-                    <Phone className="h-3.5 w-3.5 text-sky-600" />
-                    <span>Nomor Kontak Pribadi / WhatsApp Owner</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block font-bold text-slate-700 flex items-center gap-1">
+                      <Phone className="h-3.5 w-3.5 text-sky-600" />
+                      <span>Nomor Kontak Pribadi / WhatsApp Owner</span>
+                    </label>
+                    <span className="text-[10px] text-slate-400 font-mono">{(formData.ownerPhone || '').length}/15</span>
+                  </div>
                   <input
-                    type="text"
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={15}
                     value={formData.ownerPhone}
-                    onChange={(e) => setFormData({ ...formData, ownerPhone: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, ownerPhone: e.target.value.replace(/[^0-9]/g, '').slice(0, 15) })}
                     placeholder="misal: 081234567891"
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 font-medium"
                   />
                   <span className="text-[10px] text-slate-400 mt-1 block">
-                    Kontak langsung pemilik untuk notifikasi langganan SaaS platform.
+                    Hanya angka (10-15 digit), kontak langsung pemilik untuk notifikasi SaaS platform.
                   </span>
                 </div>
 

@@ -389,11 +389,32 @@ export const StaffManagementPage: React.FC = () => {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const trimmedName = createName.trim();
+                const cleanEmail = createEmail.trim().toLowerCase();
+                const cleanPhone = createPhone.trim();
+
+                if (trimmedName.length < 3 || trimmedName.length > 70) {
+                  alert('Nama lengkap pegawai harus antara 3 hingga 70 karakter');
+                  return;
+                }
+                if (!cleanEmail.match(/^[^\s@]+@[^\s@]+\.[^\s@]+$/) || cleanEmail.length > 100) {
+                  alert('Format email login akun tidak valid atau melebihi batas');
+                  return;
+                }
+                if (createPassword.length < 6 || createPassword.length > 64) {
+                  alert('Password awal login harus antara 6 hingga 64 karakter');
+                  return;
+                }
+                if (cleanPhone && (cleanPhone.length < 10 || cleanPhone.length > 15)) {
+                  alert('Nomor WhatsApp / HP harus berupa angka dengan panjang 10 hingga 15 digit (contoh: 081234567890)');
+                  return;
+                }
+
                 createMutation.mutate({
-                  fullName: createName,
-                  email: createEmail,
+                  fullName: trimmedName,
+                  email: cleanEmail,
                   password: createPassword,
-                  phone: createPhone,
+                  phone: cleanPhone || undefined,
                   subRole: createSubRole
                 });
               }}
@@ -455,62 +476,110 @@ export const StaffManagementPage: React.FC = () => {
 
               {/* Nama Lengkap */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Nama Lengkap Pegawai <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">
+                    Nama Lengkap Pegawai <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {createName.length}/70
+                  </span>
+                </div>
                 <input
                   type="text"
                   required
+                  minLength={3}
+                  maxLength={70}
                   placeholder="misal: Ahmad Fauzi"
                   value={createName}
-                  onChange={(e) => setCreateName(e.target.value)}
+                  onChange={(e) => setCreateName(e.target.value.slice(0, 70))}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                 />
               </div>
 
               {/* Email Login */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Email Login Akun <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">
+                    Email Login Akun <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {createEmail.length}/100
+                  </span>
+                </div>
                 <input
                   type="email"
                   required
+                  maxLength={100}
                   placeholder="misal: ahmad.kasir@isp.net"
                   value={createEmail}
-                  onChange={(e) => setCreateEmail(e.target.value)}
+                  onChange={(e) => setCreateEmail(e.target.value.trim().toLowerCase().slice(0, 100))}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
                 />
               </div>
 
               {/* Password Awal */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Password Awal Login <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">
+                    Password Awal Login <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {createPassword.length}/64
+                  </span>
+                </div>
                 <input
                   type="password"
                   required
                   minLength={6}
+                  maxLength={64}
                   placeholder="Minimal 6 karakter"
                   value={createPassword}
-                  onChange={(e) => setCreatePassword(e.target.value)}
+                  onChange={(e) => setCreatePassword(e.target.value.slice(0, 64))}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
                 />
               </div>
 
               {/* No WhatsApp */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Nomor WhatsApp / HP Pegawai
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">
+                    Nomor WhatsApp / HP Pegawai
+                  </label>
+                  <span
+                    className={`text-[10px] font-mono ${
+                      createPhone.length > 0 && (createPhone.length < 10 || createPhone.length > 15)
+                        ? 'text-amber-600 font-bold'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {createPhone.length}/15 digit
+                  </span>
+                </div>
                 <input
-                  type="text"
-                  placeholder="misal: 08123456789"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
+                  placeholder="misal: 081234567890"
                   value={createPhone}
-                  onChange={(e) => setCreatePhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
+                  onChange={(e) => {
+                    const cleanDigits = e.target.value.replace(/[^0-9]/g, '').slice(0, 15);
+                    setCreatePhone(cleanDigits);
+                  }}
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs focus:outline-none focus:ring-2 font-mono ${
+                    createPhone.length > 0 && (createPhone.length < 10 || createPhone.length > 15)
+                      ? 'border-amber-300 focus:ring-amber-500/20 focus:border-amber-500'
+                      : 'border-slate-200 focus:ring-sky-500/20 focus:border-sky-500'
+                  }`}
                 />
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Hanya angka, panjang 10 - 15 digit (opsional)
+                </span>
+                {createPhone.length > 0 && createPhone.length < 10 && (
+                  <span className="text-[10px] text-amber-600 font-semibold mt-0.5 block">
+                    ⚠️ Nomor telepon minimal 10 digit (saat ini {createPhone.length} digit)
+                  </span>
+                )}
               </div>
 
               <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
@@ -554,11 +623,27 @@ export const StaffManagementPage: React.FC = () => {
             <form
               onSubmit={(e) => {
                 e.preventDefault();
+                const trimmedName = editName.trim();
+                const cleanPhone = editPhone.trim();
+
+                if (trimmedName.length < 3 || trimmedName.length > 70) {
+                  alert('Nama lengkap pegawai harus antara 3 hingga 70 karakter');
+                  return;
+                }
+                if (cleanPhone && (cleanPhone.length < 10 || cleanPhone.length > 15)) {
+                  alert('Nomor WhatsApp / HP harus berupa angka dengan panjang 10 hingga 15 digit (contoh: 081234567890)');
+                  return;
+                }
+                if (editNewPassword && (editNewPassword.length < 6 || editNewPassword.length > 64)) {
+                  alert('Password baru harus antara 6 hingga 64 karakter');
+                  return;
+                }
+
                 updateMutation.mutate({
                   id: selectedStaffForEdit.id,
                   payload: {
-                    fullName: editName,
-                    phone: editPhone,
+                    fullName: trimmedName,
+                    phone: cleanPhone || null,
                     subRole: editSubRole,
                     isActive: editIsActive,
                     password: editNewPassword ? editNewPassword : undefined
@@ -621,25 +706,62 @@ export const StaffManagementPage: React.FC = () => {
 
               {/* Nama Lengkap */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Nama Lengkap</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">Nama Lengkap</label>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {editName.length}/70
+                  </span>
+                </div>
                 <input
                   type="text"
                   required
+                  minLength={3}
+                  maxLength={70}
                   value={editName}
-                  onChange={(e) => setEditName(e.target.value)}
+                  onChange={(e) => setEditName(e.target.value.slice(0, 70))}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
                 />
               </div>
 
               {/* Nomor Telepon */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Nomor WhatsApp / HP</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">Nomor WhatsApp / HP</label>
+                  <span
+                    className={`text-[10px] font-mono ${
+                      editPhone.length > 0 && (editPhone.length < 10 || editPhone.length > 15)
+                        ? 'text-amber-600 font-bold'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {editPhone.length}/15 digit
+                  </span>
+                </div>
                 <input
-                  type="text"
+                  type="tel"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={15}
+                  placeholder="misal: 081234567890"
                   value={editPhone}
-                  onChange={(e) => setEditPhone(e.target.value)}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
+                  onChange={(e) => {
+                    const cleanDigits = e.target.value.replace(/[^0-9]/g, '').slice(0, 15);
+                    setEditPhone(cleanDigits);
+                  }}
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs focus:outline-none focus:ring-2 font-mono ${
+                    editPhone.length > 0 && (editPhone.length < 10 || editPhone.length > 15)
+                      ? 'border-amber-300 focus:ring-amber-500/20 focus:border-amber-500'
+                      : 'border-slate-200 focus:ring-sky-500/20 focus:border-sky-500'
+                  }`}
                 />
+                <span className="text-[10px] text-slate-400 mt-1 block">
+                  Hanya angka, panjang 10 - 15 digit (opsional)
+                </span>
+                {editPhone.length > 0 && editPhone.length < 10 && (
+                  <span className="text-[10px] text-amber-600 font-semibold mt-0.5 block">
+                    ⚠️ Nomor telepon minimal 10 digit (saat ini {editPhone.length} digit)
+                  </span>
+                )}
               </div>
 
               {/* Status Akun */}
@@ -657,15 +779,19 @@ export const StaffManagementPage: React.FC = () => {
 
               {/* Reset Password Baru (Opsional) */}
               <div className="pt-1">
-                <label className="block font-bold text-slate-700 mb-1 flex items-center justify-between">
-                  <span>Ganti Password Baru</span>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block font-bold text-slate-700">
+                    <span>Ganti Password Baru</span>
+                  </label>
                   <span className="text-slate-400 font-normal text-[10px]">Opsional (Kosongkan jika tetap)</span>
-                </label>
+                </div>
                 <input
                   type="password"
-                  placeholder="Masukkan password baru jika ingin diganti"
+                  minLength={6}
+                  maxLength={64}
+                  placeholder="Masukkan password baru jika ingin diganti (min. 6 karakter)"
                   value={editNewPassword}
-                  onChange={(e) => setEditNewPassword(e.target.value)}
+                  onChange={(e) => setEditNewPassword(e.target.value.slice(0, 64))}
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
                 />
               </div>

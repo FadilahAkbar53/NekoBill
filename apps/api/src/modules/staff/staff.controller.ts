@@ -78,11 +78,49 @@ export class StaffController {
       const { fullName, email, password, phone, subRole } = req.body;
 
       if (!fullName || !email || !password) {
-        return res.status(400).json({ success: false, message: 'Nama, email, dan password wajib diisi' });
+        return res.status(400).json({ success: false, message: 'Nama lengkap, email, dan password wajib diisi' });
       }
 
-      if (password.length < 6) {
-        return res.status(400).json({ success: false, message: 'Password minimal 6 karakter' });
+      const trimmedName = String(fullName).trim();
+      if (trimmedName.length < 3 || trimmedName.length > 70) {
+        return res.status(400).json({
+          success: false,
+          message: 'Nama lengkap pegawai harus antara 3 hingga 70 karakter'
+        });
+      }
+
+      const cleanEmail = String(email).toLowerCase().trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail) || cleanEmail.length > 100) {
+        return res.status(400).json({
+          success: false,
+          message: 'Format alamat email tidak valid atau melebihi batas (maks. 100 karakter)'
+        });
+      }
+
+      const trimmedPassword = String(password);
+      if (trimmedPassword.length < 6 || trimmedPassword.length > 64) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password awal login harus antara 6 hingga 64 karakter'
+        });
+      }
+
+      let cleanPhone: string | null = null;
+      if (phone !== undefined && phone !== null && String(phone).trim() !== '') {
+        const rawPhone = String(phone).trim();
+        if (!/^[0-9]+$/.test(rawPhone)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Nomor WhatsApp / HP hanya boleh berupa angka tanpa huruf atau simbol'
+          });
+        }
+        if (rawPhone.length < 10 || rawPhone.length > 15) {
+          return res.status(400).json({
+            success: false,
+            message: 'Panjang nomor WhatsApp / HP harus antara 10 hingga 15 digit (contoh: 081234567890)'
+          });
+        }
+        cleanPhone = rawPhone;
       }
 
       // 1. Dynamic Quota Check (Never hardcoded, reads directly from tenant.maxStaff)
@@ -104,7 +142,6 @@ export class StaffController {
       }
 
       // 2. Email uniqueness check
-      const cleanEmail = email.toLowerCase().trim();
       const existingUser = await prisma.user.findUnique({
         where: { email: cleanEmail }
       });
@@ -120,7 +157,7 @@ export class StaffController {
           : StaffSubRole.BILLING_ADMIN;
 
       // 4. Hash password
-      const passwordHash = await bcrypt.hash(password, 10);
+      const passwordHash = await bcrypt.hash(trimmedPassword, 10);
 
       // 5. Create user
       const newStaff = await prisma.user.create({
@@ -128,8 +165,8 @@ export class StaffController {
           tenantId,
           email: cleanEmail,
           passwordHash,
-          fullName: fullName.trim(),
-          phone: phone ? phone.trim() : null,
+          fullName: trimmedName,
+          phone: cleanPhone,
           role: UserRoleType.STAFF,
           subRole: validSubRole,
           isActive: true
@@ -175,16 +212,53 @@ export class StaffController {
       }
 
       const updateData: any = {};
-      if (fullName) updateData.fullName = fullName.trim();
-      if (phone !== undefined) updateData.phone = phone ? phone.trim() : null;
+      if (fullName !== undefined) {
+        const trimmedName = String(fullName).trim();
+        if (trimmedName.length < 3 || trimmedName.length > 70) {
+          return res.status(400).json({
+            success: false,
+            message: 'Nama lengkap pegawai harus antara 3 hingga 70 karakter'
+          });
+        }
+        updateData.fullName = trimmedName;
+      }
+
+      if (phone !== undefined) {
+        if (phone === null || String(phone).trim() === '') {
+          updateData.phone = null;
+        } else {
+          const rawPhone = String(phone).trim();
+          if (!/^[0-9]+$/.test(rawPhone)) {
+            return res.status(400).json({
+              success: false,
+              message: 'Nomor WhatsApp / HP hanya boleh berupa angka tanpa huruf atau simbol'
+            });
+          }
+          if (rawPhone.length < 10 || rawPhone.length > 15) {
+            return res.status(400).json({
+              success: false,
+              message: 'Panjang nomor WhatsApp / HP harus antara 10 hingga 15 digit (contoh: 081234567890)'
+            });
+          }
+          updateData.phone = rawPhone;
+        }
+      }
+
       if (subRole && Object.values(StaffSubRole).includes(subRole)) {
         updateData.subRole = subRole;
       }
       if (typeof isActive === 'boolean') {
         updateData.isActive = isActive;
       }
-      if (password && password.trim().length >= 6) {
-        updateData.passwordHash = await bcrypt.hash(password.trim(), 10);
+      if (password !== undefined && String(password).trim() !== '') {
+        const trimmedPassword = String(password).trim();
+        if (trimmedPassword.length < 6 || trimmedPassword.length > 64) {
+          return res.status(400).json({
+            success: false,
+            message: 'Password baru harus antara 6 hingga 64 karakter'
+          });
+        }
+        updateData.passwordHash = await bcrypt.hash(trimmedPassword, 10);
       }
 
       const updated = await prisma.user.update({
