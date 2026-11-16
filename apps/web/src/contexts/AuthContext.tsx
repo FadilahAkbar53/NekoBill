@@ -47,6 +47,7 @@ interface AuthContextType {
   loginCustomer: (data: any) => Promise<void>;
   logout: () => void;
   logoutCustomer: () => void;
+  updateStaffUser: (updatedData: Partial<StaffUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -122,6 +123,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     window.location.href = '/login';
   };
 
+  const updateStaffUser = (updatedData: Partial<StaffUser>) => {
+    setStaffUser((prev) => {
+      if (!prev) return null;
+      const updated = { ...prev, ...updatedData };
+      localStorage.setItem('isp_staff_data', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -135,7 +145,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         loginStaff,
         loginCustomer,
         logout,
-        logoutCustomer
+        logoutCustomer,
+        updateStaffUser
       }}
     >
       {children}

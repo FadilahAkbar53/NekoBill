@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   Building2,
   Phone,
@@ -17,11 +18,14 @@ import {
   Receipt,
   Lock,
   Globe,
-  Clock
+  Clock,
+  User,
+  UserCheck
 } from 'lucide-react';
 
 export const ProfileISPPage: React.FC = () => {
   const queryClient = useQueryClient();
+  const { staffUser, updateStaffUser } = useAuth();
   const [successMsg, setSuccessMsg] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
@@ -34,7 +38,10 @@ export const ProfileISPPage: React.FC = () => {
     address: '',
     logoUrl: '',
     invoiceHeader: '',
-    invoiceFooter: ''
+    invoiceFooter: '',
+    ownerName: '',
+    ownerEmail: '',
+    ownerPhone: ''
   });
 
   const { data: profile, isLoading } = useQuery({
@@ -52,7 +59,10 @@ export const ProfileISPPage: React.FC = () => {
         address: profile.address || '',
         logoUrl: profile.logoUrl || '',
         invoiceHeader: profile.invoiceHeader || '',
-        invoiceFooter: profile.invoiceFooter || ''
+        invoiceFooter: profile.invoiceFooter || '',
+        ownerName: profile.ownerName || '',
+        ownerEmail: profile.ownerEmail || '',
+        ownerPhone: profile.ownerPhone || ''
       });
       if (profile.updatedAt) {
         setLastUpdated(profile.updatedAt);
@@ -64,6 +74,10 @@ export const ProfileISPPage: React.FC = () => {
     mutationFn: async (payload: any) => api.put('/tenant/profile', payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenant-profile'] });
+      // If current staff user is the owner, synchronize local auth state immediately
+      if (staffUser && staffUser.role === 'OWNER' && formData.ownerName) {
+        updateStaffUser({ fullName: formData.ownerName });
+      }
       setSuccessMsg(true);
       setLastUpdated(new Date().toISOString());
       setTimeout(() => setSuccessMsg(false), 3000);
@@ -271,6 +285,72 @@ export const ProfileISPPage: React.FC = () => {
               </div>
             </div>
 
+            {/* Pemilik & Penanggung Jawab ISP (Owner) */}
+            <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-4">
+              <div className="flex items-center justify-between border-b pb-3 border-slate-100">
+                <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
+                  <UserCheck className="h-4 w-4 text-sky-600" />
+                  <span>Pemilik & Penanggung Jawab ISP (Owner)</span>
+                </h3>
+                <span className="text-[10px] px-2.5 py-0.5 bg-rose-50 text-rose-700 border border-rose-200 rounded-full font-extrabold uppercase tracking-wider font-mono">
+                  Owner / Pimpinan
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                    <User className="h-3.5 w-3.5 text-sky-600" />
+                    <span>Nama Lengkap Pemilik (Owner)</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.ownerName}
+                    onChange={(e) => setFormData({ ...formData, ownerName: e.target.value })}
+                    placeholder="misal: Budi Santoso"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-semibold text-slate-900"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    Nama resmi pemilik yang dicetak pada laporan keuangan dan dokumen sah ISP.
+                  </span>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                    <Phone className="h-3.5 w-3.5 text-sky-600" />
+                    <span>Nomor Kontak Pribadi / WhatsApp Owner</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.ownerPhone}
+                    onChange={(e) => setFormData({ ...formData, ownerPhone: e.target.value })}
+                    placeholder="misal: 081234567891"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 text-slate-800 font-medium"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    Kontak langsung pemilik untuk notifikasi langganan SaaS platform.
+                  </span>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-700 mb-1.5 flex items-center gap-1">
+                    <Mail className="h-3.5 w-3.5 text-slate-400" />
+                    <span>Email Akun Login Utama (Owner)</span>
+                  </label>
+                  <input
+                    type="email"
+                    disabled
+                    value={formData.ownerEmail}
+                    className="w-full px-3.5 py-2.5 bg-slate-100 border border-slate-200 rounded-xl font-mono text-slate-500 cursor-not-allowed font-medium"
+                  />
+                  <span className="text-[10px] text-slate-400 mt-1 block">
+                    Akun login utama pemilik dengan hak akses penuh seluruh konfigurasi ISP.
+                  </span>
+                </div>
+              </div>
+            </div>
+
             {/* Logo & Branding Card */}
             <div className="bg-white rounded-2xl p-6 border border-slate-100 shadow-sm space-y-4">
               <h3 className="font-bold text-slate-800 text-sm border-b pb-3 border-slate-100 flex items-center gap-2">
@@ -456,6 +536,14 @@ export const ProfileISPPage: React.FC = () => {
                   {formData.invoiceFooter ||
                     'Terima kasih atas kepercayaan Anda menggunakan layanan internet kami. Silakan transfer ke rekening resmi yang tertera.'}
                 </p>
+              </div>
+
+              {/* Bottom Sign-off / Signature Preview */}
+              <div className="pt-3 border-t border-dashed border-slate-200 flex items-center justify-between text-[10px] text-slate-500">
+                <span>Penanggung Jawab / Pimpinan:</span>
+                <span className="font-bold text-slate-800">
+                  {formData.ownerName ? formData.ownerName : 'Budi Santoso (Owner)'}
+                </span>
               </div>
             </div>
           </div>

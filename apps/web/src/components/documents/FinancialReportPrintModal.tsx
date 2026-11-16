@@ -381,7 +381,7 @@ export const FinancialReportPrintModal: React.FC<FinancialReportPrintModalProps>
                 <p className="text-slate-500 mb-1">Disahkan Oleh,</p>
                 <p className="font-semibold text-slate-700 mb-14">Pimpinan / Direktur ISP</p>
                 <div className="w-48 mx-auto border-b border-slate-400 pb-1 font-bold text-slate-900">
-                  ( {tenant?.name ? `Owner ${tenant.name}` : 'Direktur Utama'} )
+                  ( {tenant?.ownerName || (tenant?.name ? `Owner ${tenant.name}` : 'Direktur Utama')} )
                 </div>
                 <p className="text-[10px] text-slate-500 mt-0.5">Tanggal: {formatDateIndo(new Date())}</p>
               </div>

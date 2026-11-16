@@ -1,5 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
-import { CustomerStatus } from '@isp/shared';
+import { CustomerStatus, UserRoleType } from '@isp/shared';
 
 export class TenantService {
   async getProfile(tenantId: string) {
@@ -17,6 +17,20 @@ export class TenantService {
     });
 
     if (!tenant) throw new Error('Data profil ISP tidak ditemukan');
+
+    // Query Owner User of this tenant
+    const ownerUser = await prisma.user.findFirst({
+      where: {
+        tenantId,
+        role: UserRoleType.OWNER
+      },
+      select: {
+        id: true,
+        fullName: true,
+        email: true,
+        phone: true
+      }
+    });
 
     return {
       id: tenant.id,
@@ -36,6 +50,9 @@ export class TenantService {
       activeCustomerCount: tenant._count.customers,
       activeStaffCount: tenant._count.users,
       totalOdpCount: tenant._count.odps,
+      ownerName: ownerUser?.fullName || '',
+      ownerEmail: ownerUser?.email || '',
+      ownerPhone: ownerUser?.phone || '',
       createdAt: tenant.createdAt,
       updatedAt: tenant.updatedAt
     };
@@ -51,8 +68,27 @@ export class TenantService {
       logoUrl?: string;
       invoiceHeader?: string;
       invoiceFooter?: string;
+      ownerName?: string;
+      ownerPhone?: string;
     }
   ) {
+    // If ownerName or ownerPhone is provided, update the OWNER user of this tenant
+    if (data.ownerName !== undefined || data.ownerPhone !== undefined) {
+      const ownerUser = await prisma.user.findFirst({
+        where: { tenantId, role: UserRoleType.OWNER }
+      });
+
+      if (ownerUser) {
+        await prisma.user.update({
+          where: { id: ownerUser.id },
+          data: {
+            ...(data.ownerName ? { fullName: data.ownerName.trim() } : {}),
+            ...(data.ownerPhone !== undefined ? { phone: data.ownerPhone ? data.ownerPhone.trim() : null } : {})
+          }
+        });
+      }
+    }
+
     return prisma.tenant.update({
       where: { id: tenantId },
       data: {
