@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { UPLOAD_RULES, validateSelectedFile } from '../../lib/uploadValidation';
@@ -527,12 +528,12 @@ export const PackagesPage: React.FC = () => {
       </div>
 
       {/* Modal Add Package */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
+      {showAddModal && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base">Tambah Paket Layanan Baru</h3>
-              <button onClick={() => setShowAddModal(false)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold">✕</button>
+              <button onClick={() => { setModalError(null); setShowAddModal(false); }} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold cursor-pointer">✕</button>
             </div>
             <form
               onSubmit={(e) => {
@@ -544,8 +545,9 @@ export const PackagesPage: React.FC = () => {
                   installationFeeDefault: Number(formData.installationFeeDefault)
                 });
               }}
-              className="space-y-3 text-xs"
+              className="flex flex-col flex-1 min-h-0 text-xs"
             >
+              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
               <div>
                 <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama Paket</label>
                 <input
@@ -634,28 +636,30 @@ export const PackagesPage: React.FC = () => {
                   {modalError}
                 </div>
               )}
+              </div>
 
-              <div className="pt-2 flex justify-end gap-2">
+              <div className="px-6 py-3.5 border-t border-neutral-200 dark:border-neutral-800 flex justify-end gap-2 shrink-0 bg-white dark:bg-[#1D1D1D]">
                 <button type="button" onClick={() => { setModalError(null); setShowAddModal(false); }} className="px-4 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 font-semibold rounded-xl cursor-pointer">Batal</button>
-                <button type="submit" disabled={createMutation.isPending || uploadingAddQr} className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold">
+                <button type="submit" disabled={createMutation.isPending || uploadingAddQr} className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold cursor-pointer disabled:opacity-50">
                   {createMutation.isPending ? 'Menyimpan...' : 'Simpan Paket'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL EDIT PACKAGE */}
-      {editingPackage && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
+      {editingPackage && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 shrink-0">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base flex items-center gap-2">
                 <Pencil className="h-4 w-4 text-[#FC4C13]" />
                 <span>Edit Paket Layanan Internet</span>
               </h3>
-              <button onClick={() => { setModalError(null); setEditingPackage(null); }} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold">✕</button>
+              <button onClick={() => { setModalError(null); setEditingPackage(null); }} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold cursor-pointer">✕</button>
             </div>
             <form
               onSubmit={(e) => {
@@ -670,8 +674,9 @@ export const PackagesPage: React.FC = () => {
                   }
                 });
               }}
-              className="space-y-3.5 text-xs"
+              className="flex flex-col flex-1 min-h-0 text-xs"
             >
+              <div className="flex-1 overflow-y-auto px-6 py-4 space-y-3.5">
               <div>
                 <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama Paket Layanan</label>
                 <input
@@ -757,8 +762,9 @@ export const PackagesPage: React.FC = () => {
                   {modalError}
                 </div>
               )}
+              </div>
 
-              <div className="pt-2 flex justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800">
+              <div className="px-6 py-3.5 border-t border-neutral-200 dark:border-neutral-800 flex justify-end gap-2 shrink-0 bg-white dark:bg-[#1D1D1D]">
                 <button
                   type="button"
                   onClick={() => {
@@ -772,7 +778,7 @@ export const PackagesPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateMutation.isPending || uploadingEditQr}
-                  className="px-5 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white font-semibold rounded-xl flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+                  className="px-5 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white font-semibold rounded-xl flex items-center gap-1.5 shadow-sm disabled:opacity-50 cursor-pointer"
                 >
                   <Save className="h-3.5 w-3.5" />
                   <span>{updateMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -780,13 +786,14 @@ export const PackagesPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL PREVIEW QRIS */}
-      {previewQr && (
+      {previewQr && createPortal(
         <div
-          className="fixed inset-0 z-[60] bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[110] bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={() => setPreviewQr(null)}
         >
           <div
@@ -833,7 +840,8 @@ export const PackagesPage: React.FC = () => {
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
