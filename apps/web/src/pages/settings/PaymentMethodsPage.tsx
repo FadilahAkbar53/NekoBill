@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { UPLOAD_RULES, validateSelectedFile } from '../../lib/uploadValidation';
 import {
   CreditCard,
   Plus,
@@ -21,7 +22,8 @@ import {
   Landmark,
   ChevronUp,
   ChevronDown,
-  Hash
+  Hash,
+  Trash2
 } from 'lucide-react';
 import { PaymentMethodType } from '@isp/shared';
 
@@ -90,6 +92,17 @@ export const PaymentMethodsPage: React.FC = () => {
     }
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: async (id: string) => api.delete(`/payments/methods/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['payment-methods-admin'] });
+      queryClient.invalidateQueries({ queryKey: ['payment-methods'] });
+    },
+    onError: (err: any) => {
+      alert(err.response?.data?.message || err.message || 'Gagal menghapus metode pembayaran');
+    }
+  });
+
   const handleOpenAddModal = () => {
     setEditingMethod(null);
     setFormData({
@@ -131,7 +144,18 @@ export const PaymentMethodsPage: React.FC = () => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const validationError = validateSelectedFile('PAYMENT_METHOD_QRIS', file);
+    if (validationError) {
+      alert(validationError);
+      e.target.value = '';
+      return;
+    }
+
     const uploadData = new FormData();
+    uploadData.append('category', 'PAYMENT_METHOD_QRIS');
+    if (formData.name || formData.provider) {
+      uploadData.append('itemName', formData.name || formData.provider);
+    }
     uploadData.append('file', file);
     setUploadingQr(true);
 
@@ -143,6 +167,7 @@ export const PaymentMethodsPage: React.FC = () => {
     } catch (err: any) {
       alert(err.response?.data?.message || 'Gagal mengunggah gambar QRIS');
     } finally {
+      e.target.value = '';
       setUploadingQr(false);
     }
   };
@@ -155,6 +180,10 @@ export const PaymentMethodsPage: React.FC = () => {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (formData.type === PaymentMethodType.QRIS_STATIC && !formData.qrImageUrl.trim()) {
+      alert('Gambar QRIS Statis wajib diunggah sebagai QRIS backup untuk metode pembayaran ini.');
+      return;
+    }
     if (editingMethod) {
       updateMutation.mutate({ id: editingMethod.id, payload: formData });
     } else {
@@ -178,91 +207,78 @@ export const PaymentMethodsPage: React.FC = () => {
   const getTypeIcon = (type: PaymentMethodType) => {
     switch (type) {
       case PaymentMethodType.BANK_TRANSFER:
-        return <Landmark className="h-5 w-5 text-sky-600" />;
+        return <Landmark className="h-5 w-5 text-[#FC4C13]" />;
       case PaymentMethodType.EWALLET:
-        return <Smartphone className="h-5 w-5 text-emerald-600" />;
+        return <Smartphone className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />;
       case PaymentMethodType.QRIS_STATIC:
-        return <QrCode className="h-5 w-5 text-indigo-600" />;
+        return <QrCode className="h-5 w-5 text-[#FC4C13]" />;
       case PaymentMethodType.CASH:
-        return <Coins className="h-5 w-5 text-amber-600" />;
+        return <Coins className="h-5 w-5 text-amber-600 dark:text-amber-400" />;
       default:
-        return <Wallet className="h-5 w-5 text-slate-600" />;
+        return <Wallet className="h-5 w-5 text-neutral-800 dark:text-neutral-300" />;
     }
   };
 
   const getTypeBadge = (type: PaymentMethodType) => {
     switch (type) {
       case PaymentMethodType.BANK_TRANSFER:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800">Transfer Bank</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300">Transfer Bank</span>;
       case PaymentMethodType.EWALLET:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">E-Wallet</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300">E-Wallet</span>;
       case PaymentMethodType.QRIS_STATIC:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-100 text-indigo-800">QRIS Statis</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-[#262626] text-neutral-900 dark:text-neutral-200">QRIS Statis</span>;
       case PaymentMethodType.CASH:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">Tunai / Loket</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300">Tunai / Loket</span>;
       default:
-        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-100 text-slate-800">{type}</span>;
+        return <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-neutral-100 dark:bg-[#262626] text-neutral-950 dark:text-neutral-100">{type}</span>;
     }
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
         <div>
-          <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-            <Wallet className="h-7 w-7 text-sky-600" />
-            <span>Metode & Rekening Pembayaran ISP</span>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FC4C13]">
+            Rekening & Saluran Bayar
+          </p>
+          <h1 className="text-2xl font-semibold text-neutral-950 dark:text-white tracking-tight mt-0.5">
+            Metode & Rekening Pembayaran ISP
           </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">
             Kelola rekening bank resmi, nomor dompet digital, dan kode QRIS untuk penagihan serta portal pelanggan.
           </p>
         </div>
 
         <button
           onClick={handleOpenAddModal}
-          className="flex items-center gap-2 px-4 py-2.5 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs sm:text-sm font-bold shadow-md shadow-sky-600/20 transition-all cursor-pointer"
+          className="flex items-center gap-2 px-4 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
         >
           <Plus className="h-4 w-4" />
           <span>Tambah Metode Baru</span>
         </button>
       </div>
 
-      {/* Summary KPI Badges */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center font-bold">
-            <Wallet className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-slate-900">{methods?.length || 0}</div>
-            <div className="text-xs text-slate-500">Total Metode Terdaftar</div>
-          </div>
+      {/* Summary Strip */}
+      <div className="bg-white dark:bg-[#1D1D1D] rounded-xl border border-neutral-200 dark:border-neutral-800 grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800">
+        <div className="p-4">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Total Metode Terdaftar</div>
+          <div className="text-2xl font-semibold text-neutral-950 dark:text-white mt-1 tabular-nums">{methods?.length || 0}</div>
         </div>
 
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-emerald-700">{activeCount}</div>
-            <div className="text-xs text-slate-500">Aktif di Portal Pelanggan</div>
-          </div>
+        <div className="p-4">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Aktif di Portal Pelanggan</div>
+          <div className="text-2xl font-semibold text-emerald-800 dark:text-emerald-300 mt-1 tabular-nums">{activeCount}</div>
         </div>
 
-        <div className="p-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs flex items-center gap-3">
-          <div className="h-10 w-10 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center font-bold">
-            <Power className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="text-xl font-black text-slate-600">{inactiveCount}</div>
-            <div className="text-xs text-slate-500">Dinonaktifkan (Disembunyikan)</div>
-          </div>
+        <div className="p-4">
+          <div className="text-xs font-medium text-neutral-600 dark:text-neutral-400">Dinonaktifkan (Disembunyikan)</div>
+          <div className="text-2xl font-semibold text-neutral-600 dark:text-neutral-400 mt-1 tabular-nums">{inactiveCount}</div>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200/80 pb-3 text-xs font-semibold">
+      {/* Underline Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-6 border-b border-neutral-200 dark:border-neutral-800 text-[13px] font-medium">
         {[
           { key: 'ALL', label: 'Semua Metode' },
           { key: 'BANK', label: 'Transfer Bank' },
@@ -273,11 +289,10 @@ export const PaymentMethodsPage: React.FC = () => {
           <button
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
-            className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
-              activeTab === tab.key
-                ? 'bg-sky-600 text-white font-bold shadow-xs'
-                : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
-            }`}
+            className={`pb-3 border-b-2 transition-colors cursor-pointer ${activeTab === tab.key
+                ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
+                : 'border-transparent text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white'
+              }`}
           >
             {tab.label}
           </button>
@@ -286,7 +301,7 @@ export const PaymentMethodsPage: React.FC = () => {
 
       {/* Methods Card Grid */}
       {isLoading ? (
-        <div className="p-12 text-center text-slate-400 bg-white rounded-2xl border border-slate-200 text-sm">
+        <div className="p-12 text-center text-neutral-600 dark:text-neutral-400 bg-white dark:bg-[#1D1D1D] rounded-2xl border border-neutral-200 dark:border-neutral-700 text-sm">
           Memuat data metode pembayaran...
         </div>
       ) : filteredMethods && filteredMethods.length > 0 ? (
@@ -294,21 +309,20 @@ export const PaymentMethodsPage: React.FC = () => {
           {filteredMethods.map((pm: any) => (
             <div
               key={pm.id}
-              className={`bg-white rounded-2xl border transition-all p-5 flex flex-col justify-between shadow-xs ${
-                pm.isActive ? 'border-slate-200 hover:border-sky-300' : 'border-slate-200 bg-slate-50/60 opacity-75'
-              }`}
+              className={`bg-white dark:bg-[#1D1D1D] rounded-2xl border transition-all p-5 flex flex-col justify-between shadow-xs ${pm.isActive ? 'border-neutral-200 dark:border-neutral-700 hover:border-sky-500/30' : 'border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#161616] opacity-75'
+                }`}
             >
               <div>
                 {/* Header with Order Badge, Name, and Quick Reorder Controls */}
                 <div className="flex items-start justify-between gap-3 mb-3">
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-center flex-shrink-0">
+                    <div className="h-10 w-10 rounded-xl bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 flex items-center justify-center flex-shrink-0">
                       {getTypeIcon(pm.type)}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-extrabold text-slate-900 text-sm">{pm.name}</span>
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-black bg-slate-900 text-sky-300 border border-slate-700 shadow-xs flex items-center gap-0.5">
+                        <span className="font-extrabold text-neutral-950 dark:text-white text-sm">{pm.name}</span>
+                        <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-black bg-neutral-50 dark:bg-[#242424] text-sky-800 dark:text-sky-300 border border-neutral-200 dark:border-neutral-700 shadow-xs flex items-center gap-0.5">
                           #{pm.displayOrder}
                         </span>
                       </div>
@@ -318,12 +332,12 @@ export const PaymentMethodsPage: React.FC = () => {
 
                   <div className="flex items-center gap-1.5">
                     {/* Up / Down Reorder Arrows */}
-                    <div className="flex items-center bg-slate-100 rounded-lg p-0.5 border border-slate-200/80">
+                    <div className="flex items-center bg-neutral-100 dark:bg-[#262626] rounded-lg p-0.5 border border-neutral-200 dark:border-neutral-800">
                       <button
                         type="button"
                         disabled={pm.displayOrder <= 1 || moveMutation.isPending}
                         onClick={() => moveMutation.mutate({ id: pm.id, direction: 'up' })}
-                        className="p-1 text-slate-500 hover:text-sky-600 disabled:opacity-25 hover:bg-white rounded transition-all cursor-pointer"
+                        className="p-1 text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] disabled:opacity-25 hover:bg-neutral-100 dark:hover:bg-[#2A2A2A] rounded transition-all cursor-pointer"
                         title="Geser Urutan Naik (#-1)"
                       >
                         <ChevronUp className="h-3.5 w-3.5" />
@@ -332,7 +346,7 @@ export const PaymentMethodsPage: React.FC = () => {
                         type="button"
                         disabled={pm.displayOrder >= (methods?.length || 1) || moveMutation.isPending}
                         onClick={() => moveMutation.mutate({ id: pm.id, direction: 'down' })}
-                        className="p-1 text-slate-500 hover:text-sky-600 disabled:opacity-25 hover:bg-white rounded transition-all cursor-pointer"
+                        className="p-1 text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] disabled:opacity-25 hover:bg-neutral-100 dark:hover:bg-[#2A2A2A] rounded transition-all cursor-pointer"
                         title="Geser Urutan Turun (#+1)"
                       >
                         <ChevronDown className="h-3.5 w-3.5" />
@@ -342,11 +356,10 @@ export const PaymentMethodsPage: React.FC = () => {
                     {/* Status Toggle Button */}
                     <button
                       onClick={() => toggleStatusMutation.mutate({ id: pm.id, isActive: !pm.isActive })}
-                      className={`p-1.5 rounded-lg border transition-all cursor-pointer ${
-                        pm.isActive
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
-                          : 'bg-slate-100 text-slate-400 border-slate-200 hover:bg-slate-200'
-                      }`}
+                      className={`p-1.5 rounded-lg border transition-all cursor-pointer ${pm.isActive
+                          ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 hover:bg-emerald-500/15'
+                          : 'bg-neutral-100 dark:bg-[#262626] text-neutral-600 dark:text-neutral-400 border-neutral-200 dark:border-neutral-700 hover:bg-neutral-200 dark:hover:bg-[#303030]'
+                        }`}
                       title={pm.isActive ? 'Nonaktifkan Metode Ini' : 'Aktifkan Metode Ini'}
                     >
                       <Power className="h-4 w-4" />
@@ -355,23 +368,23 @@ export const PaymentMethodsPage: React.FC = () => {
                 </div>
 
                 {/* Account Details Box */}
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/60 space-y-2 text-xs">
+                <div className="p-3 bg-neutral-50 dark:bg-[#141414] rounded-xl border border-neutral-200 dark:border-neutral-800 space-y-2 text-xs">
                   {pm.accountNumber && (
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                      <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-bold uppercase tracking-wider block">
                         Nomor Rekening / HP:
                       </span>
                       <div className="flex items-center justify-between mt-0.5">
-                        <span className="font-mono font-black text-slate-900 text-sm tracking-wide">
+                        <span className="font-mono font-black text-neutral-950 dark:text-white text-sm tracking-wide">
                           {pm.accountNumber}
                         </span>
                         <button
                           onClick={() => handleCopy(pm.accountNumber, pm.id)}
-                          className="p-1 hover:bg-slate-200 rounded text-slate-500 hover:text-slate-800 transition-all"
+                          className="p-1 hover:bg-neutral-200 dark:hover:bg-[#303030] rounded text-neutral-600 dark:text-neutral-400 hover:text-neutral-100 transition-all"
                           title="Salin Nomor"
                         >
                           {copiedId === pm.id ? (
-                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <Copy className="h-3.5 w-3.5" />
                           )}
@@ -382,10 +395,10 @@ export const PaymentMethodsPage: React.FC = () => {
 
                   {pm.accountHolder && (
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                      <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-bold uppercase tracking-wider block">
                         Atas Nama (A/N):
                       </span>
-                      <span className="font-semibold text-slate-800 text-xs">
+                      <span className="font-semibold text-neutral-950 dark:text-neutral-100 text-xs">
                         {pm.accountHolder}
                       </span>
                     </div>
@@ -394,21 +407,21 @@ export const PaymentMethodsPage: React.FC = () => {
                   {/* QR Image Thumbnail */}
                   {pm.qrImageUrl && (
                     <div>
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block mb-1">
+                      <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-bold uppercase tracking-wider block mb-1">
                         Kode QRIS:
                       </span>
                       <a
                         href={pm.qrImageUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-block relative group rounded-lg overflow-hidden border border-slate-200"
+                        className="inline-block relative group rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700"
                       >
                         <img
                           src={pm.qrImageUrl}
                           alt="QRIS Preview"
-                          className="h-20 w-20 object-contain bg-white"
+                          className="h-20 w-20 object-contain bg-white dark:bg-[#1D1D1D]"
                         />
-                        <div className="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all text-white">
+                        <div className="absolute inset-0 bg-slate-900/50 dark:bg-black/75 opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all text-white">
                           <Eye className="h-4 w-4" />
                         </div>
                       </a>
@@ -416,11 +429,11 @@ export const PaymentMethodsPage: React.FC = () => {
                   )}
 
                   {pm.instructions && (
-                    <div className="pt-1 border-t border-slate-200/60">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">
+                    <div className="pt-1 border-t border-neutral-200 dark:border-neutral-800">
+                      <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-bold uppercase tracking-wider block">
                         Petunjuk Pelanggan:
                       </span>
-                      <p className="text-[11px] text-slate-600 italic mt-0.5 leading-relaxed">
+                      <p className="text-[11px] text-neutral-800 dark:text-neutral-300 italic mt-0.5 leading-relaxed">
                         {pm.instructions}
                       </p>
                     </div>
@@ -429,35 +442,53 @@ export const PaymentMethodsPage: React.FC = () => {
               </div>
 
               {/* Card Footer Actions */}
-              <div className="pt-4 border-t border-slate-100 flex items-center justify-between mt-3 text-xs">
-                <span className={`text-[11px] font-medium flex items-center gap-1.5 ${
-                  pm.isActive ? 'text-emerald-700' : 'text-slate-400'
-                }`}>
-                  <span className={`h-2 w-2 rounded-full ${pm.isActive ? 'bg-emerald-500' : 'bg-slate-300'}`} />
+              <div className="pt-4 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between mt-3 text-xs">
+                <span className={`text-[11px] font-medium flex items-center gap-1.5 ${pm.isActive ? 'text-emerald-800 dark:text-emerald-300' : 'text-neutral-600 dark:text-neutral-400'
+                  }`}>
+                  <span className={`h-2 w-2 rounded-full ${pm.isActive ? 'bg-emerald-500/150' : 'bg-neutral-200 dark:bg-neutral-700'}`} />
                   {pm.isActive ? 'Aktif di Portal' : 'Tidak Ditampilkan'}
                 </span>
 
-                <button
-                  onClick={() => handleOpenEditModal(pm)}
-                  className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg transition-all cursor-pointer"
-                >
-                  <Edit2 className="h-3 w-3" />
-                  <span>Ubah</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => handleOpenEditModal(pm)}
+                    className="flex items-center gap-1 px-3 py-1.5 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 font-semibold rounded-lg transition-all cursor-pointer"
+                  >
+                    <Edit2 className="h-3 w-3" />
+                    <span>Ubah</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Apakah Anda yakin ingin menghapus metode pembayaran "${pm.name}" (${pm.provider || pm.type})?`
+                        )
+                      ) {
+                        deleteMutation.mutate(pm.id);
+                      }
+                    }}
+                    disabled={deleteMutation.isPending}
+                    title="Hapus Metode Pembayaran"
+                    className="p-1.5 bg-rose-100 dark:bg-rose-500/15 hover:bg-rose-50 dark:hover:bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-500/30 rounded-lg transition-all cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="p-12 text-center bg-white rounded-2xl border border-slate-200 space-y-3">
-          <Wallet className="h-12 w-12 text-slate-300 mx-auto" />
-          <h3 className="font-bold text-slate-800 text-sm">Belum Ada Rekening / Metode Pembayaran</h3>
-          <p className="text-xs text-slate-500 max-w-sm mx-auto">
+        <div className="p-12 text-center bg-white dark:bg-[#1D1D1D] rounded-2xl border border-neutral-200 dark:border-neutral-700 space-y-3">
+          <Wallet className="h-12 w-12 text-neutral-800 dark:text-neutral-300 mx-auto" />
+          <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-sm">Belum Ada Rekening / Metode Pembayaran</h3>
+          <p className="text-xs text-neutral-600 dark:text-neutral-400 max-w-sm mx-auto">
             Tambahkan nomor rekening bank atau QRIS statis agar pelanggan dapat melakukan transfer dan pelaporan pembayaran mandiri.
           </p>
           <button
             onClick={handleOpenAddModal}
-            className="px-4 py-2 bg-sky-600 text-white rounded-xl text-xs font-bold inline-flex items-center gap-2"
+            className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl text-xs font-bold inline-flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
             <span>Tambah Metode Pertama</span>
@@ -467,21 +498,21 @@ export const PaymentMethodsPage: React.FC = () => {
 
       {/* Modal Add / Edit Payment Method */}
       {showAddModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b pb-3 border-slate-100">
-              <h3 className="font-extrabold text-slate-900 text-base flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-sky-600" />
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
+              <h3 className="font-extrabold text-neutral-950 dark:text-white text-base flex items-center gap-2">
+                <Wallet className="h-5 w-5 text-[#FC4C13]" />
                 <span>{editingMethod ? 'Ubah Metode Pembayaran' : 'Tambah Metode Pembayaran Baru'}</span>
               </h3>
-              <button onClick={handleCloseModal} className="text-slate-400 hover:text-slate-600 font-bold">✕</button>
+              <button onClick={handleCloseModal} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-200 font-bold">✕</button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
               {/* Type Selection */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Kategori Metode Pembayaran <span className="text-rose-500">*</span>
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
+                  Kategori Metode Pembayaran <span className="text-rose-600 dark:text-rose-400">*</span>
                 </label>
                 <select
                   value={formData.type}
@@ -493,7 +524,7 @@ export const PaymentMethodsPage: React.FC = () => {
                       provider: newType === PaymentMethodType.QRIS_STATIC ? 'QRIS' : formData.provider
                     });
                   }}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                 >
                   <option value={PaymentMethodType.BANK_TRANSFER}>Transfer Bank (BCA, BRI, Mandiri, dll)</option>
                   <option value={PaymentMethodType.EWALLET}>E-Wallet (Dana, OVO, Gopay, ShopeePay)</option>
@@ -503,10 +534,10 @@ export const PaymentMethodsPage: React.FC = () => {
               </div>
 
               {/* Name & Provider */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Nama Tampilan <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
+                    Nama Tampilan <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
                   <input
                     type="text"
@@ -514,12 +545,12 @@ export const PaymentMethodsPage: React.FC = () => {
                     placeholder="misal: Bank BCA, Dana Kasir"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
                     Bank / Provider
                   </label>
                   <input
@@ -527,16 +558,16 @@ export const PaymentMethodsPage: React.FC = () => {
                     placeholder="misal: BCA, Mandiri, Dana, QRIS"
                     value={formData.provider}
                     onChange={(e) => setFormData({ ...formData, provider: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                    className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                   />
                 </div>
               </div>
 
               {/* Account Number & Account Holder (for non-cash) */}
               {formData.type !== PaymentMethodType.CASH && (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
                       Nomor Rekening / No. HP
                     </label>
                     <input
@@ -544,12 +575,12 @@ export const PaymentMethodsPage: React.FC = () => {
                       placeholder="misal: 1234567890"
                       value={formData.accountNumber}
                       onChange={(e) => setFormData({ ...formData, accountNumber: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-mono focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                     />
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1">
+                    <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
                       Atas Nama (A/N Rekening)
                     </label>
                     <input
@@ -557,36 +588,42 @@ export const PaymentMethodsPage: React.FC = () => {
                       placeholder="misal: PT Jaringan Nusantara"
                       value={formData.accountHolder}
                       onChange={(e) => setFormData({ ...formData, accountHolder: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                     />
                   </div>
                 </div>
               )}
 
-              {/* QR Image Upload (for QRIS) */}
+              {/* QR Image Upload (for QRIS Statis Backup) */}
               {formData.type === PaymentMethodType.QRIS_STATIC && (
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Unggah Gambar Kode QRIS
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
+                    Unggah Gambar QRIS Statis (Wajib / Backup Paket) <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
+                  <p className="text-[11px] text-neutral-600 dark:text-neutral-400 mb-2">
+                    QRIS Statis ini akan dipakai otomatis jika ada paket layanan yang belum memiliki template QRIS Dinamis.
+                  </p>
                   <div className="flex items-center gap-3">
                     {formData.qrImageUrl ? (
-                      <div className="h-16 w-16 rounded-xl border border-slate-200 overflow-hidden bg-white flex-shrink-0">
+                      <div className="h-16 w-16 rounded-xl border border-neutral-200 dark:border-neutral-700 overflow-hidden bg-white dark:bg-[#1D1D1D] flex-shrink-0">
                         <img src={formData.qrImageUrl} alt="QR Preview" className="h-full w-full object-contain" />
                       </div>
                     ) : null}
-                    <label className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-xs font-semibold cursor-pointer">
-                      <Upload className="h-4 w-4 text-slate-600" />
-                      <span>{uploadingQr ? 'Mengunggah...' : 'Pilih File Gambar QRIS'}</span>
-                      <input type="file" accept="image/*" onChange={handleQrUpload} className="hidden" />
+                    <label className="flex items-center gap-1.5 px-3 py-2 bg-neutral-100 dark:bg-[#262626] hover:bg-neutral-200 dark:hover:bg-[#303030] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-semibold cursor-pointer">
+                      <Upload className="h-4 w-4 text-neutral-800 dark:text-neutral-300" />
+                      <span>{uploadingQr ? 'Mengunggah ke Cloudinary...' : 'Pilih File Gambar QRIS Statis'}</span>
+                      <input type="file" accept={UPLOAD_RULES.PAYMENT_METHOD_QRIS.acceptAttr} onChange={handleQrUpload} className="hidden" />
                     </label>
                   </div>
+                  <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                    {UPLOAD_RULES.PAYMENT_METHOD_QRIS.hintText}
+                  </p>
                 </div>
               )}
 
               {/* Instructions */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
                   Petunjuk Pembayaran untuk Pelanggan
                 </label>
                 <textarea
@@ -594,15 +631,15 @@ export const PaymentMethodsPage: React.FC = () => {
                   placeholder="misal: Cantumkan No. Pelanggan pada berita transfer, simpan bukti bayar."
                   value={formData.instructions}
                   onChange={(e) => setFormData({ ...formData, instructions: e.target.value })}
-                  className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  className="w-full px-3.5 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                 />
               </div>
 
               {/* Display Order & Active status */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Nomor Urutan Tampil (Posisi Kartu) <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
+                    Nomor Urutan Tampil (Posisi Kartu) <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
                   <div className="flex items-center gap-2">
                     <input
@@ -611,13 +648,13 @@ export const PaymentMethodsPage: React.FC = () => {
                       max={editingMethod ? (methods?.length || 1) : (methods?.length || 0) + 1}
                       value={formData.displayOrder}
                       onChange={(e) => setFormData({ ...formData, displayOrder: Math.max(1, parseInt(e.target.value) || 1) })}
-                      className="w-24 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                      className="w-24 px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-mono font-bold focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                     />
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-neutral-600 dark:text-neutral-400">
                       dari total {methods?.length || 0} metode
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-500 mt-1 block leading-tight">
+                  <span className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-1 block leading-tight">
                     {editingMethod
                       ? `Memindahkan ke #${formData.displayOrder} akan otomatis menggeser kartu lain.`
                       : `Jika diisi misal "2", kartu baru menjadi urutan 2 dan kartu nomor 2 ke atas otomatis bergeser turun +1.`}
@@ -630,33 +667,33 @@ export const PaymentMethodsPage: React.FC = () => {
                     id="isActiveCheckbox"
                     checked={formData.isActive}
                     onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
-                    className="h-4 w-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                    className="h-4 w-4 rounded border-neutral-200 dark:border-neutral-700 text-[#FC4C13] focus:ring-[#FC4C13]/30 cursor-pointer"
                   />
-                  <label htmlFor="isActiveCheckbox" className="font-semibold text-slate-700 cursor-pointer">
+                  <label htmlFor="isActiveCheckbox" className="font-semibold text-neutral-900 dark:text-neutral-200 cursor-pointer">
                     Aktifkan Segera di Portal
                   </label>
                 </div>
               </div>
 
               {/* Actions */}
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+              <div className="pt-3 border-t border-neutral-200 dark:border-neutral-800 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={handleCloseModal}
-                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl"
+                  className="px-4 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 font-semibold rounded-xl cursor-pointer transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending || updateMutation.isPending}
-                  className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white font-bold rounded-xl shadow-xs disabled:opacity-50"
+                  className="px-4 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white font-bold rounded-xl shadow-xs disabled:opacity-50"
                 >
                   {createMutation.isPending || updateMutation.isPending
                     ? 'Menyimpan...'
                     : editingMethod
-                    ? 'Simpan Perubahan'
-                    : 'Tambah Metode'}
+                      ? 'Simpan Perubahan'
+                      : 'Tambah Metode'}
                 </button>
               </div>
             </form>

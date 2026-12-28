@@ -6,8 +6,10 @@ interface StaffUser {
   id: string;
   email: string;
   fullName: string;
+  phone?: string | null;
   role: UserRoleType;
   subRole?: StaffSubRole | null;
+  isImpersonated?: boolean;
   tenant: {
     id: string;
     name: string;
@@ -45,9 +47,12 @@ interface AuthContextType {
   isLoading: boolean;
   loginStaff: (data: any) => Promise<void>;
   loginCustomer: (data: any) => Promise<void>;
-  logout: () => void;
-  logoutCustomer: () => void;
-  updateStaffUser: (updatedData: Partial<StaffUser>) => void;
+  loginSuperAdmin: (data: { email: string; password: string }) => Promise<void>;
+  logout: (reason?: 'idle' | 'expired' | 'manual' | unknown) => void;
+  logoutCustomer: (reason?: 'idle' | 'expired' | 'manual' | unknown) => void;
+  updateStaffUser: (updatedData: Partial<StaffUser>, newToken?: string) => void;
+  impersonateTenant: (data: { token: string; user: StaffUser }) => void;
+  stopImpersonation: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -75,7 +80,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [isLoading, setIsLoading] = useState(false);
 
-  const loginStaff = async (payload: { tenantCode: string; email: string; password: string }) => {
+  const loginStaff = async (payload: { tenantCode?: string; email: string; password: string }) => {
     setIsLoading(true);
     try {
       const res = await api.post('/auth/login/staff', payload);
@@ -87,12 +92,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem('isp_auth_token', receivedToken); // backward compatibility
       localStorage.setItem('isp_auth_type', 'staff');
       localStorage.setItem('isp_staff_data', JSON.stringify(user));
+      localStorage.setItem('isp_staff_last_activity', String(Date.now()));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const loginCustomer = async (payload: { tenantCode: string; identifier: string; password: string }) => {
+  const loginCustomer = async (payload: { tenantCode?: string; identifier: string; password: string }) => {
     setIsLoading(true);
     try {
       const res = await api.post('/auth/login/customer', payload);
@@ -101,35 +107,106 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setCustomerUser(customer);
       localStorage.setItem('isp_customer_token', receivedToken);
       localStorage.setItem('isp_customer_data', JSON.stringify(customer));
+      localStorage.setItem('isp_customer_last_activity', String(Date.now()));
     } finally {
       setIsLoading(false);
     }
   };
 
-  const logout = () => {
+  const loginSuperAdmin = async (payload: { email: string; password: string }) => {
+    setIsLoading(true);
+    try {
+      const res = await api.post('/auth/login/superadmin', payload);
+      const { token: receivedToken, user } = res.data;
+      setStaffToken(receivedToken);
+      setAuthType('staff');
+      setStaffUser(user);
+      localStorage.setItem('isp_staff_token', receivedToken);
+      localStorage.setItem('isp_auth_token', receivedToken);
+      localStorage.setItem('isp_auth_type', 'staff');
+      localStorage.setItem('isp_staff_data', JSON.stringify(user));
+      localStorage.setItem('isp_staff_last_activity', String(Date.now()));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const logout = (reason?: 'idle' | 'expired' | 'manual' | unknown) => {
+    const normalizedReason = reason === 'idle' || reason === 'expired' ? reason : 'manual';
+    const isSuperAdmin = staffUser?.role === 'SUPER_ADMIN' && !staffUser?.isImpersonated;
     setStaffToken(null);
     setStaffUser(null);
     localStorage.removeItem('isp_staff_token');
     localStorage.removeItem('isp_auth_token');
     localStorage.removeItem('isp_staff_data');
-    window.location.href = '/login';
+    localStorage.removeItem('isp_staff_last_activity');
+    localStorage.removeItem('isp_superadmin_backup_token');
+    localStorage.removeItem('isp_superadmin_backup_data');
+    const query = normalizedReason !== 'manual' ? `?reason=${normalizedReason}` : '';
+    if (isSuperAdmin || staffUser?.isImpersonated) {
+      window.location.href = `/admin/login${query}`;
+    } else {
+      window.location.href = `/login${query ? `${query}&tab=staff` : ''}`;
+    }
   };
 
-  const logoutCustomer = () => {
+  const logoutCustomer = (reason?: 'idle' | 'expired' | 'manual' | unknown) => {
+    const normalizedReason = reason === 'idle' || reason === 'expired' ? reason : 'manual';
     setCustomerToken(null);
     setCustomerUser(null);
     localStorage.removeItem('isp_customer_token');
     localStorage.removeItem('isp_customer_data');
-    window.location.href = '/login';
+    localStorage.removeItem('isp_customer_last_activity');
+    const query = normalizedReason !== 'manual' ? `?reason=${normalizedReason}&tab=customer` : '?tab=customer';
+    window.location.href = `/login${query}`;
   };
 
-  const updateStaffUser = (updatedData: Partial<StaffUser>) => {
+  const updateStaffUser = (updatedData: Partial<StaffUser>, newToken?: string) => {
     setStaffUser((prev) => {
       if (!prev) return null;
       const updated = { ...prev, ...updatedData };
       localStorage.setItem('isp_staff_data', JSON.stringify(updated));
       return updated;
     });
+    if (newToken) {
+      setStaffToken(newToken);
+      localStorage.setItem('isp_staff_token', newToken);
+      localStorage.setItem('isp_auth_token', newToken);
+    }
+  };
+
+  const impersonateTenant = (data: { token: string; user: StaffUser }) => {
+    // Backup current superadmin credentials if not already impersonating
+    if (staffToken && staffUser?.role === 'SUPER_ADMIN') {
+      localStorage.setItem('isp_superadmin_backup_token', staffToken);
+      localStorage.setItem('isp_superadmin_backup_data', JSON.stringify(staffUser));
+    }
+    setStaffToken(data.token);
+    const impersonatedUser = { ...data.user, isImpersonated: true };
+    setStaffUser(impersonatedUser);
+    localStorage.setItem('isp_staff_token', data.token);
+    localStorage.setItem('isp_auth_token', data.token);
+    localStorage.setItem('isp_staff_data', JSON.stringify(impersonatedUser));
+    localStorage.setItem('isp_staff_last_activity', String(Date.now()));
+    window.location.href = '/';
+  };
+
+  const stopImpersonation = () => {
+    const backupToken = localStorage.getItem('isp_superadmin_backup_token');
+    const backupData = localStorage.getItem('isp_superadmin_backup_data');
+    if (backupToken && backupData) {
+      const restoredUser = JSON.parse(backupData);
+      setStaffToken(backupToken);
+      setStaffUser(restoredUser);
+      localStorage.setItem('isp_staff_token', backupToken);
+      localStorage.setItem('isp_auth_token', backupToken);
+      localStorage.setItem('isp_staff_data', backupData);
+      localStorage.removeItem('isp_superadmin_backup_token');
+      localStorage.removeItem('isp_superadmin_backup_data');
+      window.location.href = '/superadmin';
+    } else {
+      logout();
+    }
   };
 
   return (
@@ -144,9 +221,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         loginStaff,
         loginCustomer,
+        loginSuperAdmin,
         logout,
         logoutCustomer,
-        updateStaffUser
+        updateStaffUser,
+        impersonateTenant,
+        stopImpersonation
       }}
     >
       {children}

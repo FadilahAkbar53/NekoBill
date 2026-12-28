@@ -30,15 +30,17 @@ api.interceptors.response.use(
       if (currentPath.startsWith('/portal')) {
         localStorage.removeItem('isp_customer_token');
         localStorage.removeItem('isp_customer_data');
+        localStorage.removeItem('isp_customer_last_activity');
         if (currentPath !== '/login') {
-          window.location.href = '/login';
+          window.location.href = '/login?reason=expired&tab=customer';
         }
       } else {
         localStorage.removeItem('isp_staff_token');
         localStorage.removeItem('isp_staff_data');
         localStorage.removeItem('isp_auth_token');
+        localStorage.removeItem('isp_staff_last_activity');
         if (!currentPath.includes('/login')) {
-          window.location.href = '/login';
+          window.location.href = '/login?reason=expired';
         }
       }
     }

@@ -4,19 +4,20 @@ import {
   ServiceType,
   DeviceOwnership,
   PaymentMethodType,
-  BillingCycleMode
+  BillingCycleMode,
+  SaasPlanTier
 } from '../enums.js';
 
 export const staffLoginSchema = z.object({
-  tenantCode: z.string().min(2, 'Kode ISP harus diisi'),
+  tenantCode: z.string().optional(),
   email: z.string().email('Format email tidak valid'),
   password: z.string().min(6, 'Password minimal 6 karakter')
 });
 
 export const customerLoginSchema = z.object({
-  tenantCode: z.string().min(2, 'Kode ISP harus diisi'),
-  identifier: z.string().min(3, 'ID Pelanggan, No WhatsApp, atau Email harus diisi'),
-  password: z.string().min(6, 'Password minimal 6 karakter')
+  tenantCode: z.string().optional(),
+  identifier: z.string().min(1, 'ID Pelanggan, Nomor HP, atau Email harus diisi'),
+  password: z.string().min(4, 'Password minimal 4 karakter')
 });
 
 export const tenantRegisterSchema = z.object({
@@ -30,7 +31,8 @@ export const tenantRegisterSchema = z.object({
   email: z.string().email('Format email tidak valid'),
   phone: z.string().min(9, 'Nomor WhatsApp minimal 9 digit'),
   password: z.string().min(8, 'Password minimal 8 karakter'),
-  address: z.string().optional()
+  address: z.string().optional(),
+  planTier: z.nativeEnum(SaasPlanTier).default(SaasPlanTier.STARTER)
 });
 
 export const regionSchema = z.object({
@@ -57,14 +59,31 @@ export const odpSchema = z.object({
   longitude: z.number().optional().nullable()
 });
 
+const safeHttpOrUploadUrl = z
+  .string()
+  .refine(
+    (v) =>
+      v === '' ||
+      v.startsWith('https://') ||
+      v.startsWith('http://') ||
+      v.startsWith('/uploads/'),
+    'URL harus diawali https://, http://, atau /uploads/'
+  );
+
+const validDateString = z
+  .string()
+  .refine((v) => !isNaN(Date.parse(v)), 'Format tanggal tidak valid');
+
 export const servicePackageSchema = z.object({
   name: z.string().min(2, 'Nama paket minimal 2 karakter'),
   speedMbps: z.number().positive('Kecepatan harus lebih besar dari 0'),
-  monthlyFee: z.number().min(0, 'Biaya bulanan tidak boleh negatif'),
+  monthlyFee: z.number().positive('Biaya bulanan harus lebih dari Rp 0 (tidak ada paket gratis)'),
   installationFeeDefault: z.number().min(0, 'Biaya instalasi tidak boleh negatif').default(0),
   serviceType: z.nativeEnum(ServiceType).default(ServiceType.HOME),
   isActive: z.boolean().default(true),
-  description: z.string().optional().nullable()
+  description: z.string().optional().nullable(),
+  qrisImageUrl: safeHttpOrUploadUrl.optional().nullable(),
+  regionIds: z.array(z.string().uuid('ID wilayah tidak valid')).optional().default([])
 });
 
 export const customerRegisterSchema = z.object({
@@ -90,12 +109,32 @@ export const customerRegisterSchema = z.object({
   packageId: z.string().uuid('Paket layanan harus dipilih'),
   serviceType: z.nativeEnum(ServiceType).default(ServiceType.HOME),
   initialStatus: z.nativeEnum(CustomerStatus).default(CustomerStatus.SURVEY_PENDING),
-  customMonthlyFee: z.number().optional().nullable(),
+  customMonthlyFee: z
+    .number()
+    .positive('Tarif khusus bulanan harus lebih dari Rp 0 (tidak ada paket gratis)')
+    .optional()
+    .nullable(),
   desiredInstallDate: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 
   // D. Jaringan awal (opsional saat pendaftaran awal)
   odpPortId: z.string().uuid().optional().nullable(),
+
+  // D2. Kredensial PPPoE Secret (opsional)
+  pppoeUsername: z
+    .string()
+    .trim()
+    .max(64, 'Username PPPoE maksimal 64 karakter')
+    .regex(/^[a-zA-Z0-9._@-]*$/, 'Username PPPoE hanya boleh huruf, angka, titik, garis bawah, strip, atau @')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
+  pppoePassword: z
+    .string()
+    .max(64, 'Password PPPoE maksimal 64 karakter')
+    .optional()
+    .or(z.literal(''))
+    .nullable(),
 
   // E. Informasi Alat / Perangkat (ONT/Modem, Kabel FO/LAN, SN)
   deviceModel: z.string().optional().nullable(),
@@ -104,31 +143,65 @@ export const customerRegisterSchema = z.object({
   deviceMac: z.string().optional().nullable(),
   cableDetails: z.string().optional().nullable(),
 
-  // F. Persetujuan
+  // F. Kredensial Login Portal Pelanggan (Opsional di API lama, wajib 2x di UI)
+  portalPassword: z
+    .string()
+    .min(6, 'Password portal minimal 6 karakter')
+    .max(64, 'Password portal maksimal 64 karakter')
+    .optional()
+    .or(z.literal('')),
+  confirmPortalPassword: z.string().optional().or(z.literal('')),
+
+  // G. Persetujuan
   consentAgreed: z.boolean().refine((val) => val === true, {
     message: 'Persetujuan syarat dan ketentuan wajib dicentang'
   })
+}).superRefine((data, ctx) => {
+  const pwd = data.portalPassword || '';
+  const confirm = data.confirmPortalPassword || '';
+  if ((pwd || confirm) && pwd !== confirm) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['confirmPortalPassword'],
+      message: 'Konfirmasi password tidak cocok dengan password portal'
+    });
+  }
+  const pppoePwd = data.pppoePassword || '';
+  if (pppoePwd.length > 0 && pppoePwd.length < 4) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['pppoePassword'],
+      message: 'Password PPPoE minimal 4 karakter'
+    });
+  }
 });
 
 export const cashierPaymentRecordSchema = z.object({
   customerId: z.string().uuid('Pelanggan harus dipilih'),
   invoiceIds: z.array(z.string().uuid()).min(1, 'Minimal satu invoice harus dipilih'),
   amount: z.number().positive('Nominal pembayaran harus lebih besar dari 0'),
+  paymentMethodId: z.string().uuid().optional().nullable(),
   methodType: z.nativeEnum(PaymentMethodType),
   methodName: z.string().min(2, 'Nama metode pembayaran harus diisi'),
   accountNumber: z.string().optional().nullable(),
   accountHolder: z.string().optional().nullable(),
-  paidAt: z.string().default(() => new Date().toISOString()),
+  paidAt: validDateString.default(() => new Date().toISOString()),
   notes: z.string().optional().nullable(),
-  proofUrl: z.string().optional().nullable()
+  proofUrl: safeHttpOrUploadUrl.optional().nullable()
 });
 
 export const customerPaymentReportSchema = z.object({
   invoiceId: z.string().uuid('Invoice harus dipilih'),
   amount: z.number().positive('Nominal harus lebih dari 0'),
   paymentMethodId: z.string().uuid('Metode pembayaran harus dipilih'),
-  proofUrl: z.string().min(5, 'Bukti pembayaran harus diunggah'),
-  paidAt: z.string().default(() => new Date().toISOString()),
+  proofUrl: z
+    .string()
+    .min(5, 'Bukti pembayaran harus diunggah')
+    .refine(
+      (v) => v.startsWith('https://') || v.startsWith('http://') || v.startsWith('/uploads/'),
+      'URL bukti pembayaran tidak valid'
+    ),
+  paidAt: validDateString.default(() => new Date().toISOString()),
   notes: z.string().optional().nullable()
 });
 
@@ -150,6 +223,45 @@ export const billingCycleConfigSchema = z.object({
   gracePeriodDays: z.number().min(0).max(30).default(3),
   enableProrate: z.boolean().default(false),
   penaltyAmount: z.number().min(0).default(0),
-  taxPercentage: z.number().min(0).max(100).default(0)
+  minSubscriptionMonths: z.number().int().min(0).max(60).default(6),
+  taxPercentage: z.number().min(0).max(100).default(0),
+  autoGenerateEnabled: z.boolean().default(false),
+  autoGenerateDay: z.number().min(1).max(28).default(1)
 });
+
+export const manualInvoiceSchema = z.object({
+  customerId: z.string().uuid('Pelanggan harus dipilih'),
+  billingPeriod: z.string().regex(/^\d{4}-\d{2}$/, 'Format billingPeriod harus YYYY-MM'),
+  dueDate: z.string().refine((v) => !isNaN(Date.parse(v)), 'Tanggal jatuh tempo tidak valid'),
+  items: z
+    .array(
+      z.object({
+        description: z.string().trim().min(2, 'Deskripsi item minimal 2 karakter'),
+        amount: z.number().positive('Nominal item harus lebih besar dari 0'),
+        itemType: z
+          .enum(['PACKAGE', 'INSTALLATION', 'PENALTY', 'DISCOUNT', 'TAX', 'OTHER'])
+          .default('OTHER')
+      })
+    )
+    .min(1, 'Minimal satu item tagihan wajib diisi'),
+  notes: z.string().optional()
+});
+
+export const voidInvoiceSchema = z.object({
+  reason: z.string().trim().min(5, 'Alasan pembatalan invoice minimal 5 karakter')
+});
+
+export const paymentMethodCreateSchema = z.object({
+  name: z.string().trim().min(2, 'Nama metode pembayaran minimal 2 karakter'),
+  type: z.nativeEnum(PaymentMethodType),
+  provider: z.string().optional().nullable(),
+  accountNumber: z.string().optional().nullable(),
+  accountHolder: z.string().optional().nullable(),
+  qrImageUrl: safeHttpOrUploadUrl.optional().nullable(),
+  instructions: z.string().optional().nullable(),
+  displayOrder: z.number().int().min(0).optional(),
+  isActive: z.boolean().optional()
+});
+
+export const paymentMethodUpdateSchema = paymentMethodCreateSchema.partial();
 

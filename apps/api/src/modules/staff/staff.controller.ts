@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../../lib/prisma.js';
-import { UserRoleType, StaffSubRole } from '@isp/shared';
+import { UserRoleType, StaffSubRole, AuditAction } from '@isp/shared';
 
 export class StaffController {
   /**
@@ -46,7 +46,7 @@ export class StaffController {
         }
       });
 
-      const maxStaff = tenant.maxStaff ?? 2;
+      const maxStaff = tenant.maxStaff ?? 3;
       const currentCount = staffList.length;
       const remainingSlots = Math.max(0, maxStaff - currentCount);
       const isQuotaFull = currentCount >= maxStaff;
@@ -123,23 +123,13 @@ export class StaffController {
         cleanPhone = rawPhone;
       }
 
-      // 1. Dynamic Quota Check (Never hardcoded, reads directly from tenant.maxStaff)
+      // 1. Dynamic Quota Check (reads directly from tenant.maxStaff, schema default 3)
       const tenant = await prisma.tenant.findUnique({
         where: { id: tenantId },
         select: { maxStaff: true, planTier: true }
       });
 
-      const maxStaff = tenant?.maxStaff ?? 2;
-      const currentCount = await prisma.user.count({
-        where: { tenantId, role: UserRoleType.STAFF }
-      });
-
-      if (currentCount >= maxStaff) {
-        return res.status(400).json({
-          success: false,
-          message: `Batas kuota akun staf untuk ISP Anda (${maxStaff} staf) telah penuh. Silakan upgrade paket atau hubungi Administrator untuk menambah kuota.`
-        });
-      }
+      const maxStaff = tenant?.maxStaff ?? 3;
 
       // 2. Email uniqueness check
       const existingUser = await prisma.user.findUnique({
@@ -159,27 +149,58 @@ export class StaffController {
       // 4. Hash password
       const passwordHash = await bcrypt.hash(trimmedPassword, 10);
 
-      // 5. Create user
-      const newStaff = await prisma.user.create({
+      // 5. Create user atomically inside transaction with advisory lock (prevents race condition)
+      const newStaff = await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(
+          `SELECT pg_advisory_xact_lock(hashtext($1));`,
+          `staff-quota:${tenantId}`
+        );
+        const currentCount = await tx.user.count({
+          where: { tenantId, role: UserRoleType.STAFF }
+        });
+        if (currentCount >= maxStaff) {
+          const err: any = new Error(
+            `Batas kuota akun staf untuk ISP Anda (${maxStaff} staf) telah penuh. Silakan upgrade paket atau hubungi Administrator untuk menambah kuota.`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+        return tx.user.create({
+          data: {
+            tenantId,
+            email: cleanEmail,
+            passwordHash,
+            fullName: trimmedName,
+            phone: cleanPhone,
+            role: UserRoleType.STAFF,
+            subRole: validSubRole,
+            isActive: true
+          },
+          select: {
+            id: true,
+            email: true,
+            fullName: true,
+            phone: true,
+            role: true,
+            subRole: true,
+            isActive: true,
+            createdAt: true
+          }
+        });
+      });
+
+      await prisma.auditLog.create({
         data: {
           tenantId,
-          email: cleanEmail,
-          passwordHash,
-          fullName: trimmedName,
-          phone: cleanPhone,
-          role: UserRoleType.STAFF,
-          subRole: validSubRole,
-          isActive: true
-        },
-        select: {
-          id: true,
-          email: true,
-          fullName: true,
-          phone: true,
-          role: true,
-          subRole: true,
-          isActive: true,
-          createdAt: true
+          userId: req.user?.userId || null,
+          action: AuditAction.CREATE,
+          entity: 'STAFF',
+          entityId: newStaff.id,
+          details: JSON.stringify({
+            fullName: newStaff.fullName,
+            email: newStaff.email,
+            subRole: newStaff.subRole
+          })
         }
       });
 
@@ -262,7 +283,7 @@ export class StaffController {
       }
 
       const updated = await prisma.user.update({
-        where: { id: staffId },
+        where: { id: staffId, tenantId },
         data: updateData,
         select: {
           id: true,
@@ -273,6 +294,21 @@ export class StaffController {
           subRole: true,
           isActive: true,
           updatedAt: true
+        }
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          tenantId,
+          userId: req.user?.userId || null,
+          action: AuditAction.UPDATE,
+          entity: 'STAFF',
+          entityId: staffId,
+          details: JSON.stringify({
+            fullName: updated.fullName,
+            updatedFields: Object.keys(updateData).filter((k) => k !== 'passwordHash'),
+            passwordReset: Boolean(updateData.passwordHash)
+          })
         }
       });
 
@@ -303,9 +339,23 @@ export class StaffController {
       }
 
       const updated = await prisma.user.update({
-        where: { id: staffId },
+        where: { id: staffId, tenantId },
         data: { isActive: !existing.isActive },
         select: { id: true, email: true, fullName: true, isActive: true }
+      });
+
+      await prisma.auditLog.create({
+        data: {
+          tenantId,
+          userId: req.user?.userId || null,
+          action: AuditAction.STATUS_CHANGE,
+          entity: 'STAFF',
+          entityId: staffId,
+          details: JSON.stringify({
+            fullName: updated.fullName,
+            isActive: updated.isActive
+          })
+        }
       });
 
       return res.json({
@@ -334,13 +384,40 @@ export class StaffController {
         return res.status(404).json({ success: false, message: 'Akun staf tidak ditemukan' });
       }
 
-      await prisma.user.delete({
-        where: { id: staffId }
+      await prisma.$transaction(async (tx) => {
+        // Preserve staff name snapshots in payments before permanently deleting user account
+        await tx.payment.updateMany({
+          where: { tenantId, confirmedByUserId: staffId, confirmedByNameSnap: null },
+          data: { confirmedByNameSnap: existing.fullName }
+        });
+        await tx.payment.updateMany({
+          where: { tenantId, voidedByUserId: staffId, voidedByNameSnap: null },
+          data: { voidedByNameSnap: existing.fullName }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: req.user?.userId || null,
+            action: AuditAction.DELETE,
+            entity: 'STAFF',
+            entityId: staffId,
+            details: JSON.stringify({
+              fullName: existing.fullName,
+              email: existing.email,
+              subRole: existing.subRole
+            })
+          }
+        });
+
+        await tx.user.delete({
+          where: { id: staffId, tenantId }
+        });
       });
 
       return res.json({
         success: true,
-        message: 'Akun staf berhasil dihapus'
+        message: 'Akun staf berhasil dihapus (riwayat laporan & nama kasir tetap tersimpan)'
       });
     } catch (error) {
       return next(error);

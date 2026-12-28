@@ -15,11 +15,13 @@ enum SaasPlanTier {
   STARTER
   BUSINESS
   PRO
+  PER_SUBSCRIBER
 }
 
 enum TenantStatus {
   TRIAL
   ACTIVE
+  PENDING_CONFIRMATION
   GRACE_PERIOD
   READ_ONLY
   SUSPENDED
@@ -41,6 +43,7 @@ enum CustomerStatus {
   PROSPECT
   SURVEY_PENDING
   SCHEDULED
+  WAITING_CONFIRMATION
   ACTIVE
   ISOLATED
   TERMINATED
@@ -134,22 +137,90 @@ model Tenant {
   payments            Payment[]
   auditLogs           AuditLog[]
   devices             Device[]
+  saasInvoices        SaasInvoice[]
 
   @@map("tenants")
 }
 
+model SaasPlan {
+  id           String   @id @default(uuid())
+  code         String   @unique
+  name         String
+  price        Float
+  billingCycle String   @default("MONTHLY") @map("billing_cycle")
+  maxCustomers Int      @map("max_customers")
+  maxStaff     Int      @map("max_staff")
+  maxRouters   Int      @default(1) @map("max_routers")
+  description  String?
+  features     Json     @default("[]")
+  isPopular    Boolean  @default(false) @map("is_popular")
+  badgeText    String?  @map("badge_text")
+  sortOrder    Int      @default(0) @map("sort_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@map("saas_plans")
+}
+
+model SaasPaymentMethod {
+  id            String   @id @default(uuid())
+  code          String   @unique
+  name          String
+  type          String   @default("BANK_TRANSFER")
+  accountNumber String   @map("account_number")
+  accountName   String   @map("account_name")
+  qrImageUrl    String?  @map("qr_image_url")
+  instructions  String?
+  isActive      Boolean  @default(true) @map("is_active")
+  sortOrder     Int      @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  invoices      SaasInvoice[]
+
+  @@map("saas_payment_methods")
+}
+
+model SaasInvoice {
+  id                String             @id @default(uuid())
+  invoiceNumber     String             @unique @map("invoice_number")
+  tenantId          String             @map("tenant_id")
+  planCode          String             @map("plan_code")
+  planName          String             @map("plan_name")
+  amount            Float
+  period            String
+  issueDate         DateTime           @default(now()) @map("issue_date")
+  dueDate           DateTime           @map("due_date")
+  status            String             @default("UNPAID")
+  paymentMethodId   String?            @map("payment_method_id")
+  paymentProofUrl   String?            @map("payment_proof_url")
+  paymentNotes      String?            @map("payment_notes")
+  paidAt            DateTime?          @map("paid_at")
+  confirmedByUserId String?            @map("confirmed_by_user_id")
+  createdAt         DateTime           @default(now()) @map("created_at")
+  updatedAt         DateTime           @updatedAt @map("updated_at")
+
+  tenant            Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  paymentMethod     SaasPaymentMethod? @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId])
+  @@index([status])
+  @@map("saas_invoices")
+}
+
 model User {
-  id           String        @id @default(uuid())
-  tenantId     String?       // null for SUPER_ADMIN
-  email        String        @unique
-  passwordHash String
-  fullName     String
-  phone        String?
-  role         UserRoleType  @default(STAFF)
-  subRole      StaffSubRole?
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
+  id                String        @id @default(uuid())
+  tenantId          String?       // null for SUPER_ADMIN
+  email             String        @unique
+  passwordHash      String
+  passwordChangedAt DateTime?     @map("password_changed_at")
+  fullName          String
+  phone             String?
+  role              UserRoleType  @default(STAFF)
+  subRole           StaffSubRole?
+  isActive          Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   tenant       Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   auditLogs    AuditLog[]
@@ -174,6 +245,7 @@ model Region {
   tenant              Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   odcs                Odc[]
   billingCycleConfigs BillingCycleConfig[]
+  servicePackages     ServicePackageRegion[]
 
   @@unique([tenantId, code])
   @@index([tenantId])
@@ -254,12 +326,26 @@ model ServicePackage {
   createdAt              DateTime    @default(now())
   updatedAt              DateTime    @updatedAt
 
-  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant           Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   customerServices CustomerService[]
+  regions          ServicePackageRegion[]
 
   @@unique([tenantId, name])
   @@index([tenantId])
   @@map("service_packages")
+}
+
+model ServicePackageRegion {
+  packageId String
+  regionId  String
+  createdAt DateTime @default(now())
+
+  package ServicePackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  region  Region         @relation(fields: [regionId], references: [id], onDelete: Cascade)
+
+  @@id([packageId, regionId])
+  @@index([regionId])
+  @@map("service_package_regions")
 }
 
 // -------------------------------------------------------------
@@ -275,8 +361,9 @@ model BillingCycleConfig {
   dueDaysOffset   Int              @default(10)
   gracePeriodDays Int              @default(3)
   enableProrate   Boolean          @default(false)
-  penaltyAmount   Float            @default(0)
-  taxPercentage   Float            @default(0)
+  penaltyAmount         Float            @default(0)
+  minSubscriptionMonths Int              @default(6)
+  taxPercentage         Float            @default(0)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
@@ -381,34 +468,40 @@ model Device {
 // -------------------------------------------------------------
 
 model Invoice {
-  id              String        @id @default(uuid())
-  tenantId        String
-  customerId      String
-  invoiceNumber   String        // e.g. "INV-202610-0001"
-  billingPeriod   String        // "2026-10"
-  packageNameSnap String
-  packageFeeSnap  Float
-  subtotal        Float
-  discount        Float         @default(0)
-  penaltyFee      Float         @default(0)
-  taxAmount       Float         @default(0)
-  totalAmount     Float
-  paidAmount      Float         @default(0)
-  remainingAmount Float
-  status          InvoiceStatus @default(ISSUED)
-  issueDate       DateTime      @default(now())
-  dueDate         DateTime
-  notes           String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  id                 String        @id @default(uuid())
+  tenantId           String
+  customerId         String?
+  invoiceNumber      String        // e.g. "INV-202610-0001"
+  billingPeriod      String        // "2026-10"
+  customerNumberSnap String?
+  customerNameSnap   String?
+  customerPhoneSnap  String?
+  regionIdSnap       String?
+  regionNameSnap     String?
+  odpCodeSnap        String?
+  packageNameSnap    String
+  packageFeeSnap     Float
+  subtotal           Float
+  discount           Float         @default(0)
+  penaltyFee         Float         @default(0)
+  taxAmount          Float         @default(0)
+  totalAmount        Float
+  paidAmount         Float         @default(0)
+  remainingAmount    Float
+  status             InvoiceStatus @default(ISSUED)
+  issueDate          DateTime      @default(now())
+  dueDate            DateTime
+  notes              String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
 
   tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer    Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  customer    Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items       InvoiceItem[]
   allocations PaymentAllocation[]
 
-  @@unique([tenantId, customerId, billingPeriod])
   @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, customerId, billingPeriod])
   @@index([tenantId, status])
   @@index([tenantId, customerId])
   @@map("invoices")
@@ -446,44 +539,55 @@ model PaymentMethod {
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments Payment[]
 
   @@index([tenantId, isActive])
   @@map("payment_methods")
 }
 
 model Payment {
-  id                String            @id @default(uuid())
-  tenantId          String
-  customerId        String
-  receiptNumber     String            // e.g. "RCT-202610-0001"
-  amount            Float
-  methodType        PaymentMethodType
-  methodName        String
-  accountNumber     String?
-  accountHolder     String?
-  proofUrl          String?
-  status            PaymentStatus     @default(CONFIRMED)
-  paidAt            DateTime          @default(now())
-  confirmedAt       DateTime?
-  confirmedByUserId String?
-  rejectionReason   String?
-  isVoided          Boolean           @default(false)
-  voidReason        String?
-  voidedAt          DateTime?
-  voidedByUserId    String?
-  notes             String?
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+  id                  String            @id @default(uuid())
+  tenantId            String
+  customerId          String?
+  paymentMethodId     String?
+  receiptNumber       String            // e.g. "RCT-202610-0001"
+  amount              Float
+  methodType          PaymentMethodType
+  methodName          String
+  accountNumber       String?
+  accountHolder       String?
+  customerNumberSnap  String?
+  customerNameSnap    String?
+  regionIdSnap        String?
+  regionNameSnap      String?
+  confirmedByNameSnap String?
+  voidedByNameSnap    String?
+  collectedByNameSnap String?
+  proofUrl            String?
+  status              PaymentStatus     @default(CONFIRMED)
+  paidAt              DateTime          @default(now())
+  confirmedAt         DateTime?
+  confirmedByUserId   String?
+  rejectionReason     String?
+  isVoided            Boolean           @default(false)
+  voidReason          String?
+  voidedAt            DateTime?
+  voidedByUserId      String?
+  notes               String?
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
-  tenant      Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  customer    Customer            @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  allocations PaymentAllocation[]
-  events      PaymentEvent[]
+  tenant        Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer      Customer?           @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  paymentMethod PaymentMethod?      @relation(fields: [paymentMethodId], references: [id], onDelete: SetNull)
+  allocations   PaymentAllocation[]
+  events        PaymentEvent[]
 
   @@unique([tenantId, receiptNumber])
   @@index([tenantId, customerId])
   @@index([tenantId, status])
+  @@index([paymentMethodId])
   @@map("payments")
 }
 

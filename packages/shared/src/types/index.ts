@@ -10,7 +10,11 @@ import {
   InvoiceStatus,
   PaymentStatus,
   PaymentMethodType,
-  AuditAction
+  AuditAction,
+  TicketStatus,
+  TicketPriority,
+  TicketCategory,
+  PlatformTicketCategory
 } from '../enums.js';
 
 export interface TenantInfo {
@@ -209,4 +213,114 @@ export interface DashboardSummary {
   totalPortCapacity: number;
   usedPortCapacity: number;
 }
+
+export interface TicketStatusHistoryItem {
+  id: string;
+  ticketId: string;
+  previousStatus: string;
+  newStatus: TicketStatus;
+  changedByName: string;
+  changedByRole: string;
+  changedById: string;
+  notes?: string | null;
+  changedAt: string;
+  createdAt: string;
+}
+
+export interface TicketMessageItem {
+  id: string;
+  ticketId: string;
+  senderType: 'STAFF' | 'CUSTOMER';
+  senderId: string;
+  senderName: string;
+  message: string;
+  attachmentUrl?: string | null;
+  createdAt: string;
+}
+
+export interface SupportTicketItem {
+  id: string;
+  ticketNumber: string;
+  tenantId: string;
+  customerId: string;
+  customerNumber?: string;
+  customerName?: string;
+  customerPhone?: string;
+  customerAddress?: string;
+  title: string;
+  description: string;
+  category: TicketCategory;
+  priority: TicketPriority;
+  status: TicketStatus;
+  assignedToUserId?: string | null;
+  assignedToName?: string | null;
+  resolvedAt?: string | null;
+  resolvedByUserId?: string | null;
+  resolvedByName?: string | null;
+  resolutionNotes?: string | null;
+  attachmentUrl?: string | null;
+  createdByRole: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+  history?: TicketStatusHistoryItem[];
+  messages?: TicketMessageItem[];
+}
+
+// ============================================================
+// PLATFORM SUPPORT TICKETS (ISP TENANT -> PLATFORM SUPER ADMIN)
+// ============================================================
+export interface PlatformTicketStatusHistoryItem {
+  id: string;
+  ticketId: string;
+  previousStatus: string;
+  newStatus: TicketStatus;
+  changedByName: string;
+  changedByRole: string;
+  changedById: string;
+  notes?: string | null;
+  changedAt: string;
+  createdAt: string;
+}
+
+export interface PlatformTicketMessageItem {
+  id: string;
+  ticketId: string;
+  senderType: 'SUPER_ADMIN' | 'TENANT_STAFF';
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  message: string;
+  attachmentUrl?: string | null;
+  createdAt: string;
+}
+
+export interface PlatformTicketItem {
+  id: string;
+  ticketNumber: string;
+  tenantId: string;
+  tenantName?: string;
+  tenantCode?: string;
+  tenantPlanTier?: string;
+  title: string;
+  description: string;
+  category: PlatformTicketCategory;
+  priority: TicketPriority;
+  status: TicketStatus;
+  attachmentUrl?: string | null;
+  resolvedAt?: string | null;
+  resolvedById?: string | null;
+  resolvedByName?: string | null;
+  resolutionNotes?: string | null;
+  createdByUserId: string;
+  createdByName?: string;
+  createdByRole?: string;
+  createdByPhone?: string;
+  createdByEmail?: string;
+  createdAt: string;
+  updatedAt: string;
+  history?: PlatformTicketStatusHistoryItem[];
+  messages?: PlatformTicketMessageItem[];
+}
+
 

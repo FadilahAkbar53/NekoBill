@@ -9,6 +9,7 @@ declare global {
         role: UserRoleType;
         subRole: StaffSubRole | null;
         email: string;
+        fullName?: string;
       };
       customer?: {
         customerId: string;

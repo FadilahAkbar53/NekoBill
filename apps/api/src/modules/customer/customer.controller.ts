@@ -7,8 +7,14 @@ const service = new CustomerService();
 export class CustomerController {
   async checkDuplicates(req: Request, res: Response, next: NextFunction) {
     try {
-      const { phone, email, nik, address } = req.body;
-      const warnings = await service.checkDuplicates(req.tenantId!, { phone, email, nik, address });
+      const { phone, email, nik, address, pppoeUsername } = req.body;
+      const warnings = await service.checkDuplicates(req.tenantId!, {
+        phone,
+        email,
+        nik,
+        address,
+        pppoeUsername
+      });
       return res.json({ success: true, warnings });
     } catch (error) {
       return next(error);
@@ -31,11 +37,13 @@ export class CustomerController {
 
   async getCustomers(req: Request, res: Response, next: NextFunction) {
     try {
-      const { search, status, packageId, page, limit } = req.query;
+      const { search, status, packageId, regionId, odpId, page, limit } = req.query;
       const result = await service.getCustomers(req.tenantId!, {
         search: search as string,
         status: status as CustomerStatus,
         packageId: packageId as string,
+        regionId: regionId as string,
+        odpId: odpId as string,
         page: page ? Number(page) : undefined,
         limit: limit ? Number(limit) : undefined
       });
@@ -60,7 +68,8 @@ export class CustomerController {
         req.tenantId!,
         req.params.id as string,
         req.body,
-        req.user?.userId
+        req.user?.userId,
+        req.user?.role
       );
       return res.json({
         success: true,
@@ -74,17 +83,54 @@ export class CustomerController {
 
   async updateStatus(req: Request, res: Response, next: NextFunction) {
     try {
-      const { status, reason } = req.body;
+      const { status, reason } = req.body || {};
+      const validStatuses = Object.values(CustomerStatus);
+      if (!status || !validStatuses.includes(status as CustomerStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: `Status pelanggan tidak valid. Pilihan: ${validStatuses.join(', ')}`
+        });
+      }
       const result = await service.updateStatus(
         req.tenantId!,
         req.params.id as string,
         status as CustomerStatus,
-        reason,
+        typeof reason === 'string' ? reason : undefined,
         req.user?.userId
       );
       return res.json({
         success: true,
         message: `Status pelanggan berhasil diubah menjadi ${status}`,
+        data: result
+      });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async getPppoeSecret(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.getPppoeSecret(
+        req.tenantId!,
+        req.params.id as string,
+        req.user?.userId
+      );
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async deleteCustomer(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deleteCustomer(
+        req.tenantId!,
+        req.params.id as string,
+        req.user?.userId
+      );
+      return res.json({
+        success: true,
+        message: 'Data pelanggan berhasil dihapus dari sistem',
         data: result
       });
     } catch (error) {

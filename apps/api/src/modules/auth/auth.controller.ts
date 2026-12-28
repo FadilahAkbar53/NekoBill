@@ -4,11 +4,34 @@ import { staffLoginSchema, customerLoginSchema, tenantRegisterSchema } from '@is
 
 const authService = new AuthService();
 
+function extractRequestMeta(req: Request) {
+  // Use Express req.ip (honors trust proxy=1) to prevent X-Forwarded-For spoofing in audit logs
+  const rawIp = req.ip || req.socket?.remoteAddress || '';
+  const ipAddress = rawIp ? rawIp.replace(/^::ffff:/, '').slice(0, 128) : undefined;
+  const rawUa = req.headers['user-agent'];
+  const userAgent = typeof rawUa === 'string' ? rawUa.slice(0, 512) : undefined;
+  return { ipAddress, userAgent };
+}
+
 export class AuthController {
+  async superAdminLogin(req: Request, res: Response, next: NextFunction) {
+    try {
+      const email = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
+      const password = typeof req.body?.password === 'string' ? req.body.password : '';
+      if (!email || !email.includes('@') || password.length < 6) {
+        return res.status(400).json({ success: false, message: 'Email valid dan kata sandi (min 6 karakter) wajib diisi' });
+      }
+      const result = await authService.superAdminLogin({ email, password }, extractRequestMeta(req));
+      return res.json({ success: true, ...result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async staffLogin(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = staffLoginSchema.parse(req.body);
-      const result = await authService.staffLogin(validated);
+      const result = await authService.staffLogin(validated, extractRequestMeta(req));
       return res.json({ success: true, ...result });
     } catch (error) {
       return next(error);
@@ -18,7 +41,7 @@ export class AuthController {
   async customerLogin(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = customerLoginSchema.parse(req.body);
-      const result = await authService.customerLogin(validated);
+      const result = await authService.customerLogin(validated, extractRequestMeta(req));
       return res.json({ success: true, ...result });
     } catch (error) {
       return next(error);

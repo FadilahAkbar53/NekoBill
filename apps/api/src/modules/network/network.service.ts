@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { httpError } from '../../lib/httpError.js';
 import { regionSchema, odcSchema, odpSchema } from '@isp/shared';
 import { z } from 'zod';
 
@@ -45,7 +46,7 @@ export class NetworkService {
       where: { tenantId, regionId: id }
     });
     if (odcCount > 0) {
-      throw new Error('Wilayah tidak dapat dihapus karena masih memiliki ODC aktif');
+      throw httpError('Wilayah tidak dapat dihapus karena masih memiliki ODC aktif', 409);
     }
     return prisma.region.delete({
       where: { id, tenantId }
@@ -70,6 +71,15 @@ export class NetworkService {
   }
 
   async createOdc(tenantId: string, input: z.infer<typeof odcSchema>) {
+    const region = await prisma.region.findFirst({
+      where: { id: input.regionId, tenantId },
+      select: { id: true }
+    });
+    if (!region) {
+      const err: any = new Error('Wilayah tidak ditemukan atau bukan milik ISP Anda');
+      err.statusCode = 404;
+      throw err;
+    }
     return prisma.odc.create({
       data: {
         tenantId,
@@ -84,6 +94,17 @@ export class NetworkService {
   }
 
   async updateOdc(tenantId: string, id: string, input: Partial<z.infer<typeof odcSchema>>) {
+    if (input.regionId) {
+      const region = await prisma.region.findFirst({
+        where: { id: input.regionId, tenantId },
+        select: { id: true }
+      });
+      if (!region) {
+        const err: any = new Error('Wilayah tidak ditemukan atau bukan milik ISP Anda');
+        err.statusCode = 404;
+        throw err;
+      }
+    }
     return prisma.odc.update({
       where: { id, tenantId },
       data: {
@@ -102,7 +123,7 @@ export class NetworkService {
       where: { tenantId, odcId: id }
     });
     if (odpCount > 0) {
-      throw new Error('ODC tidak dapat dihapus karena masih memiliki ODP aktif');
+      throw httpError('ODC tidak dapat dihapus karena masih memiliki ODP aktif', 409);
     }
     return prisma.odc.delete({
       where: { id, tenantId }
@@ -152,6 +173,16 @@ export class NetworkService {
   }
 
   async createOdp(tenantId: string, input: z.infer<typeof odpSchema>) {
+    const odc = await prisma.odc.findFirst({
+      where: { id: input.odcId, tenantId },
+      select: { id: true }
+    });
+    if (!odc) {
+      const err: any = new Error('ODC tidak ditemukan atau bukan milik ISP Anda');
+      err.statusCode = 404;
+      throw err;
+    }
+
     const portsCount = input.totalPorts || 8;
 
     return prisma.$transaction(async (tx) => {
@@ -187,6 +218,17 @@ export class NetworkService {
     id: string,
     input: { odcId?: string; code?: string; name?: string; latitude?: number | null; longitude?: number | null }
   ) {
+    if (input.odcId) {
+      const odc = await prisma.odc.findFirst({
+        where: { id: input.odcId, tenantId },
+        select: { id: true }
+      });
+      if (!odc) {
+        const err: any = new Error('ODC tidak ditemukan atau bukan milik ISP Anda');
+        err.statusCode = 404;
+        throw err;
+      }
+    }
     return prisma.odp.update({
       where: { id, tenantId },
       data: {
@@ -200,14 +242,27 @@ export class NetworkService {
   }
 
   async deleteOdp(tenantId: string, id: string) {
-    const usedCount = await prisma.odpPort.count({
-      where: { odpId: id, isUsed: true }
+    return prisma.$transaction(async (tx) => {
+      const odp = await tx.odp.findFirst({
+        where: { id, tenantId },
+        select: { id: true }
+      });
+      if (!odp) {
+        const err: any = new Error('ODP tidak ditemukan atau bukan milik ISP Anda');
+        err.statusCode = 404;
+        throw err;
+      }
+      const usedCount = await tx.odpPort.count({
+        where: { odpId: id, isUsed: true, odp: { tenantId } }
+      });
+      if (usedCount > 0) {
+        const err: any = new Error('ODP tidak dapat dihapus karena masih ada port yang terhubung ke pelanggan');
+        err.statusCode = 409;
+        throw err;
+      }
+      await tx.odpPort.deleteMany({ where: { odpId: id, odp: { tenantId } } });
+      return tx.odp.delete({ where: { id, tenantId } });
     });
-    if (usedCount > 0) {
-      throw new Error('ODP tidak dapat dihapus karena masih ada port yang terhubung ke pelanggan');
-    }
-    await prisma.odpPort.deleteMany({ where: { odpId: id } });
-    return prisma.odp.delete({ where: { id, tenantId } });
   }
 
   async getAvailablePorts(tenantId: string) {

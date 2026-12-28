@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Printer,
   X,
@@ -22,7 +23,12 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
   if (!payment) return null;
 
   const tenant = payment.tenant || {};
-  const customer = payment.customer || {};
+  const customer = payment.customer || {
+    fullName: payment.customerNameSnap || 'Pelanggan Dihapus',
+    customerNumber: payment.customerNumberSnap || '-'
+  };
+  const customerName = customer.fullName || payment.customerNameSnap || 'Pelanggan Dihapus';
+  const customerNumber = customer.customerNumber || payment.customerNumberSnap || '-';
   const allocations = payment.allocations || [];
   const isVoided = payment.isVoided;
 
@@ -30,7 +36,7 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
     const phone = customer.phone ? customer.phone.replace(/[^0-9]/g, '') : '';
     const cleanPhone = phone.startsWith('0') ? '62' + phone.slice(1) : phone;
 
-    const message = `Halo Bapak/Ibu *${customer.fullName}* (${customer.customerNumber}),%0A%0A` +
+    const message = `Halo Bapak/Ibu *${customerName}* (${customerNumber}),%0A%0A` +
       `Pembayaran tagihan internet Anda telah *TERKONFIRMASI LUNAS* ✅%0A` +
       `---------------------------------------%0A` +
       `🧾 *No. Kuitansi:* ${payment.receiptNumber}%0A` +
@@ -55,86 +61,99 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+  return createPortal(
+    <div className="print-modal-root fixed inset-0 z-[9999] bg-black/80 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       {/* Modal Container */}
-      <div className="bg-white rounded-2xl max-w-3xl w-full shadow-2xl flex flex-col max-h-[92vh] overflow-hidden">
+      <div className="print-modal-shell bg-[#1D1D1D] border border-neutral-800 rounded-2xl max-w-3xl w-full shadow-2xl flex flex-col max-h-[95vh] sm:max-h-[92vh] overflow-hidden">
         {/* Top Control Bar (Screen only, hidden on print) */}
-        <div className="no-print p-4 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
-              <Receipt className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="text-sm font-bold flex items-center gap-2">
-                <span>Kuitansi Pembayaran Resmi</span>
-                <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700">
-                  {payment.receiptNumber}
-                </span>
+        <div className="no-print p-3 sm:p-4 bg-[#181818] text-white border-b border-neutral-800 flex-shrink-0 space-y-2.5 sm:space-y-0 sm:flex sm:items-center sm:justify-between">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 flex-shrink-0">
+                <Receipt className="h-4 w-4 sm:h-5 sm:w-5" />
               </div>
-              <div className="text-[11px] text-slate-400">
-                Pilih format kuitansi resmi A5 atau struk kasir thermal 80mm
+              <div>
+                <div className="text-xs sm:text-sm font-bold flex items-center gap-2 text-white">
+                  <span>Kuitansi Pembayaran</span>
+                  <span className="font-mono text-[11px] sm:text-xs px-2 py-0.5 rounded bg-[#262626] text-emerald-300 border border-neutral-700">
+                    {payment.receiptNumber}
+                  </span>
+                </div>
+                <div className="text-[10px] sm:text-[11px] text-neutral-400 hidden sm:block">
+                  Pilih format kuitansi resmi A5 atau struk kasir thermal 80mm
+                </div>
               </div>
             </div>
+
+            <button
+              onClick={onClose}
+              className="p-1.5 text-neutral-400 hover:text-white hover:bg-[#2A2A2A] rounded-xl transition-all sm:hidden cursor-pointer"
+              title="Tutup"
+            >
+              <X className="h-5 w-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Format Toggle */}
-            <div className="bg-slate-800 p-1 rounded-xl flex items-center gap-1 border border-slate-700 text-xs">
+            <div className="bg-[#242424] p-1 rounded-xl flex items-center gap-1 border border-neutral-700 text-xs w-full sm:w-auto justify-center">
               <button
                 onClick={() => setPrintMode('standard')}
-                className={`px-2.5 py-1.5 rounded-lg font-medium transition-all ${
-                  printMode === 'standard' ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg font-medium transition-all text-xs cursor-pointer ${
+                  printMode === 'standard' ? 'bg-[#FC4C13] text-white font-bold' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 Kuitansi Resmi (A5)
               </button>
               <button
                 onClick={() => setPrintMode('thermal')}
-                className={`px-2.5 py-1.5 rounded-lg font-medium transition-all ${
-                  printMode === 'thermal' ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                className={`flex-1 sm:flex-initial px-2.5 py-1.5 rounded-lg font-medium transition-all text-xs cursor-pointer ${
+                  printMode === 'thermal' ? 'bg-[#FC4C13] text-white font-bold' : 'text-neutral-400 hover:text-white'
                 }`}
               >
                 Struk Thermal (80mm)
               </button>
             </div>
 
-            <button
-              onClick={handleShareWhatsApp}
-              className="flex items-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
-              title="Kirim bukti bayar ke WhatsApp"
-            >
-              <Share2 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">WhatsApp</span>
-            </button>
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <button
+                onClick={handleShareWhatsApp}
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+                title="Kirim bukti bayar ke WhatsApp"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>WhatsApp</span>
+              </button>
 
-            <button
-              onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-xl text-xs font-semibold shadow-xs transition-all"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              <span>Cetak Kuitansi</span>
-            </button>
+              <button
+                onClick={handlePrint}
+                className="flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                <span>Cetak</span>
+              </button>
 
-            <button
-              onClick={onClose}
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-all"
-            >
-              <X className="h-5 w-5" />
-            </button>
+              <button
+                onClick={onClose}
+                className="hidden sm:block p-2 text-neutral-400 hover:text-white hover:bg-[#2A2A2A] rounded-xl transition-all cursor-pointer"
+                title="Tutup"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
           </div>
         </div>
 
         {/* Scrollable Printable Document Preview Area */}
-        <div className="p-4 sm:p-8 overflow-y-auto bg-slate-100 flex justify-center">
+        <div className="print-modal-scroll p-2 sm:p-6 overflow-y-auto bg-[#121212]">
           {/* Target for @media print */}
-          <div id="printable-document">
+          <div id="printable-document" className="mx-auto w-full max-w-[210mm]" style={{ colorScheme: 'light' }}>
             {printMode === 'standard' ? (
               /* =========================================================
                  STANDARD A5 OFFICIAL RECEIPT FORMAT
                  ========================================================= */
               <div
-                className="w-full max-w-[210mm] bg-white text-slate-900 p-8 sm:p-10 shadow-md rounded-xl border border-slate-300 relative overflow-hidden text-xs"
+                className="w-full max-w-[210mm] bg-white text-slate-900 p-4 sm:p-10 shadow-md rounded-xl border border-slate-300 relative overflow-hidden text-xs"
                 style={{ boxSizing: 'border-box' }}
               >
                 {/* VOID Watermark if voided */}
@@ -185,9 +204,9 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
                   <div className="grid grid-cols-12 gap-2 pb-2 border-b border-slate-100">
                     <div className="col-span-3 text-slate-500 font-medium">Telah Diterima Dari</div>
                     <div className="col-span-9 font-extrabold text-slate-900 text-sm flex items-center gap-2">
-                      <span>{customer.fullName}</span>
+                      <span>{customerName}</span>
                       <span className="font-mono text-xs px-2 py-0.5 rounded bg-slate-100 text-sky-700 font-semibold border border-slate-200">
-                        {customer.customerNumber}
+                        {customerNumber}
                       </span>
                     </div>
                   </div>
@@ -307,11 +326,11 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
                   </div>
                   <div className="flex justify-between">
                     <span>ID Pelanggan:</span>
-                    <span>{customer.customerNumber}</span>
+                    <span>{customerNumber}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Pelanggan:</span>
-                    <span className="font-bold truncate max-w-[140px] text-right">{customer.fullName}</span>
+                    <span className="font-bold truncate max-w-[140px] text-right">{customerName}</span>
                   </div>
                 </div>
 
@@ -352,7 +371,8 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

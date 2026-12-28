@@ -1,4 +1,5 @@
 import { prisma } from '../../lib/prisma.js';
+import { httpError } from '../../lib/httpError.js';
 import {
   cashierPaymentRecordSchema,
   voidPaymentSchema,
@@ -6,9 +7,87 @@ import {
   InvoiceStatus,
   CustomerStatus,
   AuditAction,
-  PaymentMethodType
+  PaymentMethodType,
+  UserRoleType,
+  StaffSubRole
 } from '@isp/shared';
 import { z } from 'zod';
+
+interface PaymentActor {
+  userId: string;
+  role: UserRoleType;
+  subRole: StaffSubRole | null;
+}
+
+const PAYMENT_RECEIPT_INCLUDE = {
+  customer: {
+    select: {
+      id: true,
+      customerNumber: true,
+      fullName: true,
+      phone: true,
+      installationAddress: true,
+      rtRw: true,
+      village: true,
+      district: true
+    }
+  },
+  allocations: {
+    include: {
+      invoice: {
+        include: {
+          items: true
+        }
+      }
+    }
+  },
+  tenant: {
+    select: {
+      name: true,
+      phone: true,
+      email: true,
+      address: true,
+      logoUrl: true,
+      invoiceHeader: true,
+      invoiceFooter: true
+    }
+  },
+  events: {
+    orderBy: { createdAt: 'desc' as const }
+  }
+};
+
+function getJakartaDateParts(now = new Date()): { year: number; month: number; day: number } {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jakarta',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const parts = formatter.formatToParts(now);
+  return {
+    year: Number(parts.find((p) => p.type === 'year')?.value),
+    month: Number(parts.find((p) => p.type === 'month')?.value),
+    day: Number(parts.find((p) => p.type === 'day')?.value)
+  };
+}
+
+function getJakartaTodayUtcMidnight(now = new Date()): number {
+  const { year, month, day } = getJakartaDateParts(now);
+  return Date.UTC(year, month - 1, day);
+}
+
+function toUtcDateMidnight(date: Date): number {
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function parseJakartaDateBoundary(value: string, endOfDay: boolean): Date {
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return new Date(`${trimmed}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}+07:00`);
+  }
+  return new Date(trimmed);
+}
 
 export class PaymentService {
   // -------------------------------------------------------------
@@ -59,6 +138,9 @@ export class PaymentService {
       displayOrder?: number;
     }
   ) {
+    if (data.type === PaymentMethodType.QRIS_STATIC && !data.qrImageUrl?.trim()) {
+      throw httpError('Gambar QRIS Statis wajib diunggah sebagai backup metode pembayaran QRIS', 400);
+    }
     return prisma.$transaction(async (tx) => {
       // 1. Normalize existing orders first
       await this.normalizeDisplayOrders(tx, tenantId);
@@ -135,7 +217,13 @@ export class PaymentService {
       const current = await tx.paymentMethod.findUnique({
         where: { id, tenantId }
       });
-      if (!current) throw new Error('Metode pembayaran tidak ditemukan');
+      if (!current) throw httpError('Metode pembayaran tidak ditemukan', 404);
+
+      const nextType = data.type !== undefined ? data.type : current.type;
+      const nextQr = data.qrImageUrl !== undefined ? data.qrImageUrl : current.qrImageUrl;
+      if (nextType === PaymentMethodType.QRIS_STATIC && !nextQr?.trim()) {
+        throw httpError('Gambar QRIS Statis wajib diunggah sebagai backup metode pembayaran QRIS', 400);
+      }
 
       // 1. Normalize list first to know exact current positions
       await this.normalizeDisplayOrders(tx, tenantId);
@@ -212,24 +300,171 @@ export class PaymentService {
     const current = await prisma.paymentMethod.findUnique({
       where: { id, tenantId }
     });
-    if (!current) throw new Error('Metode pembayaran tidak ditemukan');
+    if (!current) throw httpError('Metode pembayaran tidak ditemukan', 404);
 
     const newOrder = direction === 'up' ? current.displayOrder - 1 : current.displayOrder + 1;
     return this.updatePaymentMethod(tenantId, id, { displayOrder: newOrder });
   }
 
+  async deletePaymentMethod(tenantId: string, id: string) {
+    const existing = await prisma.paymentMethod.findUnique({
+      where: { id, tenantId }
+    });
+    if (!existing) {
+      const err: any = new Error('Metode pembayaran tidak ditemukan');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    // Because Payment now preserves immutable methodName/methodType/accountNumber snapshots
+    // and links paymentMethodId with ON DELETE SET NULL, deleting a payment method never corrupts history.
+    return prisma.$transaction(async (tx) => {
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          action: AuditAction.DELETE,
+          entity: 'PAYMENT_METHOD',
+          entityId: id,
+          details: JSON.stringify({ name: existing.name, type: existing.type })
+        }
+      });
+      const deleted = await tx.paymentMethod.delete({
+        where: { id, tenantId }
+      });
+      await this.normalizeDisplayOrders(tx, tenantId);
+      return deleted;
+    });
+  }
+
+  /**
+   * Close any sibling PENDING_VERIFICATION reports whose allocated invoices have all become PAID.
+   */
+  private async autoCloseDuplicatePendingPayments(
+    tx: any,
+    tenantId: string,
+    paidInvoiceIds: string[],
+    closingReceiptNumber: string,
+    actorUserId: string,
+    now: Date,
+    excludePaymentId?: string
+  ) {
+    if (paidInvoiceIds.length === 0) return;
+
+    const candidates = await tx.payment.findMany({
+      where: {
+        tenantId,
+        status: PaymentStatus.PENDING_VERIFICATION,
+        ...(excludePaymentId ? { id: { not: excludePaymentId } } : {}),
+        allocations: {
+          some: {
+            invoiceId: { in: paidInvoiceIds }
+          }
+        }
+      },
+      include: {
+        allocations: {
+          include: {
+            invoice: {
+              select: { id: true, status: true, remainingAmount: true }
+            }
+          }
+        }
+      }
+    });
+
+    const reason = `Ditutup otomatis: Tagihan sudah lunas terkonfirmasi melalui referensi ${closingReceiptNumber}`;
+
+    for (const dup of candidates) {
+      const allInvoicesPaid =
+        dup.allocations.length > 0 &&
+        dup.allocations.every(
+          (a: any) => a.invoice.status === InvoiceStatus.PAID || a.invoice.remainingAmount <= 0
+        );
+      if (!allInvoicesPaid) continue;
+
+      await tx.payment.update({
+        where: { id: dup.id },
+        data: {
+          status: PaymentStatus.REJECTED,
+          rejectionReason: reason,
+          confirmedAt: now,
+          confirmedByUserId: actorUserId
+        }
+      });
+
+      await tx.paymentEvent.create({
+        data: {
+          tenantId,
+          paymentId: dup.id,
+          action: AuditAction.UPDATE,
+          actorUserId,
+          notes: reason,
+          previousState: JSON.stringify({ status: PaymentStatus.PENDING_VERIFICATION }),
+          newState: JSON.stringify({ status: PaymentStatus.REJECTED, rejectionReason: reason })
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: actorUserId,
+          action: AuditAction.UPDATE,
+          entity: 'PAYMENT',
+          entityId: dup.id,
+          details: JSON.stringify({
+            action: 'AUTO_REJECTED_DUPLICATE',
+            reason,
+            receiptNumber: dup.receiptNumber,
+            supersededBy: closingReceiptNumber
+          })
+        }
+      });
+    }
+  }
+
   // -------------------------------------------------------------
-  // CASHIER RECORD PAYMENT (Jalur A)
+  // CASHIER RECORD PAYMENT (Jalur A) & TECHNICIAN CASH COLLECTION
   // -------------------------------------------------------------
   async recordCashierPayment(
     tenantId: string,
     input: z.infer<typeof cashierPaymentRecordSchema>,
-    cashierUserId: string
+    actor: PaymentActor | string
   ) {
+    const resolvedActor: PaymentActor =
+      typeof actor === 'string'
+        ? { userId: actor, role: UserRoleType.OWNER, subRole: null }
+        : actor;
+    const isTechnician =
+      resolvedActor.role === UserRoleType.STAFF &&
+      resolvedActor.subRole === StaffSubRole.TECHNICIAN;
+
     const customer = await prisma.customer.findUnique({
-      where: { id: input.customerId, tenantId }
+      where: { id: input.customerId, tenantId },
+      include: {
+        services: {
+          orderBy: { createdAt: 'desc' },
+          include: {
+            odpPort: {
+              include: {
+                odp: {
+                  include: {
+                    odc: { include: { region: { select: { id: true, name: true } } } }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     });
-    if (!customer) throw new Error('Pelanggan tidak ditemukan');
+    if (!customer) {
+      const err: any = new Error('Pelanggan tidak ditemukan');
+      err.statusCode = 404;
+      throw err;
+    }
+    const custRegionService =
+      customer.services?.find((s) => s.odpPort?.odp?.odc?.region) || customer.services?.[0];
+    const custRegionObj = custRegionService?.odpPort?.odp?.odc?.region || null;
 
     // Fetch invoices to pay
     const invoices = await prisma.invoice.findMany({
@@ -243,33 +478,203 @@ export class PaymentService {
     });
 
     if (invoices.length === 0) {
-      throw new Error('Tidak ada tagihan yang belum lunas pada pilihan invoice ini');
+      const err: any = new Error('Tidak ada tagihan yang belum lunas pada pilihan invoice ini');
+      err.statusCode = 400;
+      throw err;
     }
 
-    // Generate unique receipt number: RCT-YYYYMM-XXXX
     const now = new Date();
-    const cleanPeriod = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
-    const countThisMonth = await prisma.payment.count({
-      where: {
+    const { year, month } = getJakartaDateParts(now);
+    const cleanPeriod = `${year}${String(month).padStart(2, '0')}`;
+    const receiptPrefix = `RCT-${cleanPeriod}-`;
+
+    const generateNextReceiptNumber = async (tx: any) => {
+      const seqRows: Array<{ max_seq: number | null }> = await tx.$queryRawUnsafe(
+        `SELECT MAX(CAST(SPLIT_PART("receiptNumber", '-', 3) AS INTEGER)) AS max_seq
+         FROM payments
+         WHERE "tenantId" = $1
+           AND "receiptNumber" LIKE $2
+           AND SPLIT_PART("receiptNumber", '-', 3) ~ '^[0-9]+$';`,
         tenantId,
-        receiptNumber: { startsWith: `RCT-${cleanPeriod}-` }
-      }
-    });
-    const seq = String(countThisMonth + 1).padStart(4, '0');
-    const receiptNumber = `RCT-${cleanPeriod}-${seq}`;
+        `${receiptPrefix}%`
+      );
+      const lastSeq = Number(seqRows?.[0]?.max_seq || 0);
+      return `${receiptPrefix}${String(lastSeq + 1).padStart(4, '0')}`;
+    };
+
+    // TECHNICIAN flow: force CASH & PENDING_VERIFICATION until cash handover is confirmed by Owner/Cashier
+    if (isTechnician) {
+      const techUser = await prisma.user.findUnique({
+        where: { id: resolvedActor.userId },
+        select: { fullName: true }
+      });
+      const collectorName = techUser?.fullName || 'Teknisi';
+
+      return prisma.$transaction(async (tx) => {
+        // Prevent duplicate pending reports on the same invoice(s)
+        const existingPending = await tx.paymentAllocation.findFirst({
+          where: {
+            invoiceId: { in: invoices.map((i) => i.id) },
+            payment: {
+              tenantId,
+              status: PaymentStatus.PENDING_VERIFICATION
+            }
+          },
+          include: {
+            payment: { select: { receiptNumber: true } },
+            invoice: { select: { invoiceNumber: true } }
+          }
+        });
+        if (existingPending) {
+          const err: any = new Error(
+            `Tagihan ${existingPending.invoice.invoiceNumber} sudah memiliki titipan/laporan pembayaran (${existingPending.payment.receiptNumber}) yang menunggu verifikasi.`
+          );
+          err.statusCode = 409;
+          throw err;
+        }
+
+        const receiptNumber = await generateNextReceiptNumber(tx);
+        const collectorTag = `Dititipkan tunai melalui Teknisi: ${collectorName}`;
+        const finalNotes = input.notes?.trim()
+          ? `${collectorTag} — ${input.notes.trim()}`
+          : collectorTag;
+
+        const payment = await tx.payment.create({
+          data: {
+            tenantId,
+            customerId: customer.id,
+            receiptNumber,
+            amount: input.amount,
+            methodType: PaymentMethodType.CASH,
+            methodName: 'Titipan Tunai (Teknisi)',
+            customerNumberSnap: customer.customerNumber,
+            customerNameSnap: customer.fullName,
+            regionIdSnap: custRegionObj?.id || null,
+            regionNameSnap: custRegionObj?.name || null,
+            collectedByNameSnap: collectorName,
+            proofUrl: input.proofUrl || null,
+            status: PaymentStatus.PENDING_VERIFICATION,
+            paidAt: new Date(input.paidAt),
+            notes: finalNotes
+          }
+        });
+
+        let remainingPool = input.amount;
+        for (let idx = 0; idx < invoices.length; idx++) {
+          const inv = invoices[idx];
+          if (remainingPool <= 0) break;
+          const allocAmt =
+            idx === invoices.length - 1 ? remainingPool : Math.min(inv.remainingAmount, remainingPool);
+          await tx.paymentAllocation.create({
+            data: {
+              paymentId: payment.id,
+              invoiceId: inv.id,
+              amount: allocAmt
+            }
+          });
+          remainingPool -= allocAmt;
+        }
+
+        await tx.paymentEvent.create({
+          data: {
+            tenantId,
+            paymentId: payment.id,
+            action: AuditAction.CREATE,
+            actorUserId: resolvedActor.userId,
+            notes: `${collectorTag} sebesar Rp ${input.amount.toLocaleString('id-ID')} (menunggu setoran & konfirmasi Owner/Kasir)`,
+            newState: JSON.stringify({
+              status: PaymentStatus.PENDING_VERIFICATION,
+              methodType: PaymentMethodType.CASH,
+              collectorUserId: resolvedActor.userId,
+              collectorName,
+              amount: input.amount
+            })
+          }
+        });
+
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            userId: resolvedActor.userId,
+            action: AuditAction.CREATE,
+            entity: 'PAYMENT',
+            entityId: payment.id,
+            details: JSON.stringify({
+              action: 'TECHNICIAN_CASH_COLLECTION',
+              receiptNumber,
+              amount: input.amount,
+              collectorName,
+              invoiceNumbers: invoices.map((i) => i.invoiceNumber)
+            })
+          }
+        });
+
+        return tx.payment.findUnique({
+          where: { id: payment.id },
+          include: PAYMENT_RECEIPT_INCLUDE
+        });
+      });
+    }
+
+    const cashierUserId = resolvedActor.userId;
 
     return prisma.$transaction(async (tx) => {
-      // 1. Create Payment
+      // Lock & re-read customer and invoices inside the transaction to prevent lost updates
+      await tx.$executeRawUnsafe(
+        `SELECT pg_advisory_xact_lock(hashtext($1));`,
+        `pay-cust:${tenantId}:${customer.id}`
+      );
+
+      const freshCustomer = await tx.customer.findUnique({
+        where: { id: customer.id, tenantId }
+      });
+      if (!freshCustomer) {
+        const err: any = new Error('Pelanggan tidak ditemukan');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      const freshInvoices = await tx.invoice.findMany({
+        where: {
+          id: { in: input.invoiceIds },
+          tenantId,
+          customerId: freshCustomer.id,
+          status: { notIn: [InvoiceStatus.PAID, InvoiceStatus.VOID] }
+        },
+        orderBy: { dueDate: 'asc' }
+      });
+
+      if (freshInvoices.length === 0) {
+        const err: any = new Error('Tidak ada tagihan yang belum lunas pada pilihan invoice ini');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      // Generate unique receipt number using max sequence (avoids count() collision bug)
+      const receiptNumber = await generateNextReceiptNumber(tx);
+
+      const cashierUser = await tx.user.findUnique({
+        where: { id: cashierUserId },
+        select: { fullName: true }
+      });
+
+      // 1. Create Payment with immutable customer, region, payment method & cashier snapshots
       const payment = await tx.payment.create({
         data: {
           tenantId,
-          customerId: customer.id,
+          customerId: freshCustomer.id,
+          paymentMethodId: input.paymentMethodId || null,
           receiptNumber,
           amount: input.amount,
           methodType: input.methodType,
           methodName: input.methodName,
           accountNumber: input.accountNumber,
           accountHolder: input.accountHolder,
+          customerNumberSnap: freshCustomer.customerNumber,
+          customerNameSnap: freshCustomer.fullName,
+          regionIdSnap: custRegionObj?.id || null,
+          regionNameSnap: custRegionObj?.name || null,
+          confirmedByNameSnap: cashierUser?.fullName || null,
           proofUrl: input.proofUrl,
           status: PaymentStatus.CONFIRMED,
           paidAt: new Date(input.paidAt),
@@ -279,10 +684,11 @@ export class PaymentService {
         }
       });
 
-      // 2. Allocate payment across invoices
+      // 2. Allocate payment across fresh locked invoices
       let remainingPaymentPool = input.amount;
+      const paidInvoiceIds: string[] = [];
 
-      for (const inv of invoices) {
+      for (const inv of freshInvoices) {
         if (remainingPaymentPool <= 0) break;
 
         const needed = inv.remainingAmount;
@@ -310,8 +716,21 @@ export class PaymentService {
           }
         });
 
+        if (newStatus === InvoiceStatus.PAID) {
+          paidInvoiceIds.push(inv.id);
+        }
+
         remainingPaymentPool -= allocationAmount;
       }
+
+      await this.autoCloseDuplicatePendingPayments(
+        tx,
+        tenantId,
+        paidInvoiceIds,
+        payment.receiptNumber,
+        cashierUserId,
+        now
+      );
 
       // 3. Excess payment to customer balance
       if (remainingPaymentPool > 0) {
@@ -359,7 +778,7 @@ export class PaymentService {
         }
       }
 
-      // 5. Append-only Payment Event
+      // 5. Append-only Payment Event & Audit Log
       await tx.paymentEvent.create({
         data: {
           tenantId,
@@ -371,7 +790,28 @@ export class PaymentService {
         }
       });
 
-      return payment;
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: cashierUserId,
+          action: AuditAction.CREATE,
+          entity: 'PAYMENT',
+          entityId: payment.id,
+          details: JSON.stringify({
+            action: 'CASHIER_PAYMENT_RECORDED',
+            receiptNumber: payment.receiptNumber,
+            amount: input.amount,
+            methodType: input.methodType,
+            methodName: input.methodName,
+            invoiceNumbers: invoices.map((i) => i.invoiceNumber)
+          })
+        }
+      });
+
+      return tx.payment.findUnique({
+        where: { id: payment.id },
+        include: PAYMENT_RECEIPT_INCLUDE
+      });
     });
   }
 
@@ -384,26 +824,98 @@ export class PaymentService {
     input: z.infer<typeof voidPaymentSchema>,
     userId: string
   ) {
-    const payment = await prisma.payment.findUnique({
-      where: { id: paymentId, tenantId },
-      include: {
-        allocations: {
-          include: { invoice: true }
-        }
-      }
-    });
-
-    if (!payment) throw new Error('Data pembayaran tidak ditemukan');
-    if (payment.isVoided) throw new Error('Pembayaran ini sudah pernah dibatalkan (void)');
+    const todayUtc = getJakartaTodayUtcMidnight();
 
     return prisma.$transaction(async (tx) => {
-      // 1. Revert each invoice allocation
+      const actorUser = await tx.user.findUnique({
+        where: { id: userId },
+        select: { fullName: true }
+      });
+
+      // Atomic claim: only one concurrent void can flip CONFIRMED -> VOID
+      const claim = await tx.payment.updateMany({
+        where: {
+          id: paymentId,
+          tenantId,
+          isVoided: false,
+          status: PaymentStatus.CONFIRMED
+        },
+        data: {
+          isVoided: true,
+          status: PaymentStatus.VOID,
+          voidReason: input.reason.trim(),
+          voidedAt: new Date(),
+          voidedByUserId: userId,
+          voidedByNameSnap: actorUser?.fullName || null
+        }
+      });
+
+      if (claim.count === 0) {
+        const current = await tx.payment.findUnique({
+          where: { id: paymentId, tenantId },
+          select: { id: true, status: true, isVoided: true }
+        });
+        if (!current) {
+          const err: any = new Error('Data pembayaran tidak ditemukan');
+          err.statusCode = 404;
+          throw err;
+        }
+        if (current.isVoided || current.status === PaymentStatus.VOID) {
+          const err: any = new Error('Pembayaran ini sudah pernah dibatalkan (void)');
+          err.statusCode = 409;
+          throw err;
+        }
+        const err: any = new Error(
+          `Hanya pembayaran berstatus CONFIRMED yang dapat di-void (status saat ini: ${current.status})`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const payment = await tx.payment.findUnique({
+        where: { id: paymentId, tenantId },
+        include: {
+          customer: { select: { id: true, balance: true } },
+          allocations: {
+            include: { invoice: true }
+          }
+        }
+      });
+      if (!payment) {
+        const err: any = new Error('Data pembayaran tidak ditemukan');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      // 1. Recompute each invoice total from remaining valid CONFIRMED payments
       for (const alloc of payment.allocations) {
         const inv = alloc.invoice;
-        const newPaidAmount = Math.max(0, inv.paidAmount - alloc.amount);
-        const newRemainingAmount = inv.totalAmount - newPaidAmount;
+        const remainingConfirmedAgg = await tx.paymentAllocation.aggregate({
+          where: {
+            invoiceId: inv.id,
+            payment: {
+              id: { not: payment.id },
+              status: PaymentStatus.CONFIRMED,
+              isVoided: false
+            }
+          },
+          _sum: { amount: true }
+        });
+
+        const rawConfirmedPaid = remainingConfirmedAgg._sum.amount || 0;
+        const newPaidAmount = Math.min(inv.totalAmount, rawConfirmedPaid);
+        const newRemainingAmount = Math.max(0, inv.totalAmount - newPaidAmount);
+        const isPastDue = toUtcDateMidnight(inv.dueDate) < todayUtc;
         const newStatus =
-          newPaidAmount === 0 ? InvoiceStatus.ISSUED : InvoiceStatus.PARTIALLY_PAID;
+          inv.status === InvoiceStatus.VOID
+            ? InvoiceStatus.VOID
+            : newRemainingAmount === 0
+            ? InvoiceStatus.PAID
+            : newPaidAmount === 0
+            ? isPastDue
+              ? InvoiceStatus.OVERDUE
+              : InvoiceStatus.ISSUED
+            : InvoiceStatus.PARTIALLY_PAID;
 
         await tx.invoice.update({
           where: { id: inv.id },
@@ -415,28 +927,62 @@ export class PaymentService {
         });
       }
 
-      // 2. Update payment status to VOID
-      const updatedPayment = await tx.payment.update({
-        where: { id: payment.id },
-        data: {
-          isVoided: true,
-          status: PaymentStatus.VOID,
-          voidReason: input.reason.trim(),
-          voidedAt: new Date(),
-          voidedByUserId: userId
-        }
-      });
+      // 2. Rollback any excess payment that had been credited to customer.balance
+      const totalAllocated = payment.allocations.reduce((sum, a) => sum + Number(a.amount || 0), 0);
+      const excessCredited = Math.max(0, Number(payment.amount) - totalAllocated);
+      let balanceShortfall = 0;
+      if (excessCredited > 0 && payment.customer) {
+        const freshCustomer = await tx.customer.findUnique({
+          where: { id: payment.customer.id },
+          select: { balance: true }
+        });
+        const currentBal = Number(freshCustomer?.balance || 0);
+        const deducted = Math.min(currentBal, excessCredited);
+        balanceShortfall = Math.max(0, excessCredited - deducted);
+        await tx.customer.update({
+          where: { id: payment.customer.id },
+          data: { balance: Math.max(0, currentBal - excessCredited) }
+        });
+      }
 
-      // 3. Append to PaymentEvent (Immutable Audit Trail)
+      const updatedPayment = payment;
+
+      // 3. Append to PaymentEvent & AuditLog (Immutable Audit Trail)
       await tx.paymentEvent.create({
         data: {
           tenantId,
           paymentId: payment.id,
           action: AuditAction.VOID,
           actorUserId: userId,
-          notes: `Pembayaran di-void: ${input.reason}`,
-          previousState: JSON.stringify({ status: payment.status, isVoided: false }),
-          newState: JSON.stringify({ status: PaymentStatus.VOID, isVoided: true, reason: input.reason })
+          notes:
+            balanceShortfall > 0
+              ? `Pembayaran di-void: ${input.reason} (Peringatan: Rp ${balanceShortfall.toLocaleString('id-ID')} kelebihan bayar sudah terpakai pada tagihan lain)`
+              : `Pembayaran di-void: ${input.reason}`,
+          previousState: JSON.stringify({ status: PaymentStatus.CONFIRMED, isVoided: false }),
+          newState: JSON.stringify({
+            status: PaymentStatus.VOID,
+            isVoided: true,
+            reason: input.reason,
+            excessBalanceRolledBack: excessCredited - balanceShortfall,
+            excessBalanceShortfall: balanceShortfall
+          })
+        }
+      });
+
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId,
+          action: AuditAction.VOID,
+          entity: 'PAYMENT',
+          entityId: payment.id,
+          details: JSON.stringify({
+            receiptNumber: payment.receiptNumber,
+            amount: payment.amount,
+            excessBalanceRolledBack: excessCredited - balanceShortfall,
+            excessBalanceShortfall: balanceShortfall,
+            reason: input.reason.trim()
+          })
         }
       });
 
@@ -453,29 +999,107 @@ export class PaymentService {
     input: { action: 'CONFIRM' | 'REJECT'; rejectionReason?: string; notes?: string },
     cashierUserId: string
   ) {
-    const payment = await prisma.payment.findUnique({
-      where: { id: paymentId, tenantId },
-      include: {
-        customer: true,
-        allocations: {
-          include: { invoice: true }
-        }
-      }
-    });
-
-    if (!payment) throw new Error('Data pembayaran tidak ditemukan');
-    if (payment.status !== PaymentStatus.PENDING_VERIFICATION) {
-      throw new Error(`Pembayaran ini tidak dapat diverifikasi karena berstatus ${payment.status}`);
-    }
-
     const now = new Date();
 
     return prisma.$transaction(async (tx) => {
+      const verifierUser = await tx.user.findUnique({
+        where: { id: cashierUserId },
+        select: { fullName: true }
+      });
+
+      // Atomic claim: prevent double-click / concurrent double confirmation
+      const claimStatus =
+        input.action === 'CONFIRM' ? PaymentStatus.CONFIRMED : PaymentStatus.REJECTED;
+      const claim = await tx.payment.updateMany({
+        where: {
+          id: paymentId,
+          tenantId,
+          status: PaymentStatus.PENDING_VERIFICATION
+        },
+        data: {
+          status: claimStatus,
+          confirmedAt: now,
+          confirmedByUserId: cashierUserId,
+          confirmedByNameSnap: verifierUser?.fullName || null
+        }
+      });
+
+      if (claim.count === 0) {
+        const current = await tx.payment.findUnique({
+          where: { id: paymentId, tenantId },
+          select: { id: true, status: true }
+        });
+        if (!current) {
+          const err: any = new Error('Data pembayaran tidak ditemukan');
+          err.statusCode = 404;
+          throw err;
+        }
+        const err: any = new Error(
+          `Pembayaran ini sudah diproses atau tidak dapat diverifikasi karena berstatus ${current.status}`
+        );
+        err.statusCode = 409;
+        throw err;
+      }
+
+      const payment = await tx.payment.findUnique({
+        where: { id: paymentId, tenantId },
+        include: {
+          customer: true,
+          allocations: {
+            include: { invoice: true }
+          }
+        }
+      });
+
+      if (!payment) {
+        const err: any = new Error('Data pembayaran tidak ditemukan');
+        err.statusCode = 404;
+        throw err;
+      }
+
+      // Serialize against concurrent cashier payments for the same customer
+      await tx.$executeRawUnsafe(
+        `SELECT pg_advisory_xact_lock(hashtext($1));`,
+        `pay-cust:${tenantId}:${payment.customer?.id || payment.id}`
+      );
+
       if (input.action === 'CONFIRM') {
-        // 1. Update each allocated invoice
+        const paidInvoiceIds: string[] = [];
+        let totalAppliedToInvoices = 0;
+
+        // 1. Validate & update each allocated invoice atomically
         for (const alloc of payment.allocations) {
-          const inv = alloc.invoice;
-          const newPaidAmount = inv.paidAmount + alloc.amount;
+          const inv = await tx.invoice.findUnique({
+            where: { id: alloc.invoiceId }
+          });
+          if (!inv || inv.status === InvoiceStatus.VOID) {
+            const err: any = new Error(
+              `Tagihan ${alloc.invoice.invoiceNumber} tidak valid atau sudah dibatalkan (VOID)`
+            );
+            err.statusCode = 400;
+            throw err;
+          }
+          if (inv.status === InvoiceStatus.PAID || inv.remainingAmount <= 0) {
+            const err: any = new Error(
+              `Tagihan ${inv.invoiceNumber} sudah berstatus LUNAS! Gunakan tombol Tolak agar tidak terjadi pencatatan pembayaran ganda.`
+            );
+            err.statusCode = 409;
+            throw err;
+          }
+
+          const appliedAmount = Math.min(alloc.amount, inv.remainingAmount);
+          totalAppliedToInvoices += appliedAmount;
+
+          // Keep allocation amount equal to what was actually applied so overpayment excess
+          // is consistently tracked as (payment.amount - sum(allocations.amount)).
+          if (appliedAmount !== alloc.amount) {
+            await tx.paymentAllocation.update({
+              where: { id: alloc.id },
+              data: { amount: appliedAmount }
+            });
+          }
+
+          const newPaidAmount = inv.paidAmount + appliedAmount;
           const newRemainingAmount = Math.max(0, inv.totalAmount - newPaidAmount);
           const newStatus =
             newRemainingAmount === 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
@@ -488,21 +1112,54 @@ export class PaymentService {
               status: newStatus
             }
           });
+
+          if (newStatus === InvoiceStatus.PAID) {
+            paidInvoiceIds.push(inv.id);
+          }
         }
 
-        // 2. Mark payment as CONFIRMED
+        // Credit any excess overpayment to customer balance instead of silently dropping it
+        const excessAmount = Math.max(0, Number(payment.amount) - totalAppliedToInvoices);
+        if (excessAmount > 0 && payment.customer) {
+          await tx.customer.update({
+            where: { id: payment.customer.id },
+            data: {
+              balance: { increment: excessAmount }
+            }
+          });
+        }
+
+        // 2. Mark payment as CONFIRMED — preserve collector/technician note by appending verifier note
+        const trimmedInputNote = input.notes?.trim();
+        const mergedNotes = trimmedInputNote
+          ? payment.notes
+            ? `${payment.notes}\n[Verifikasi Kasir]: ${trimmedInputNote}`
+            : trimmedInputNote
+          : payment.notes;
+
         const updated = await tx.payment.update({
           where: { id: payment.id },
           data: {
             status: PaymentStatus.CONFIRMED,
             confirmedAt: now,
             confirmedByUserId: cashierUserId,
-            notes: input.notes ? input.notes.trim() : payment.notes
+            notes: mergedNotes
           }
         });
 
+        // 2b. Auto-close sibling duplicate pending reports for invoices just marked PAID
+        await this.autoCloseDuplicatePendingPayments(
+          tx,
+          tenantId,
+          paidInvoiceIds,
+          payment.receiptNumber,
+          cashierUserId,
+          now,
+          payment.id
+        );
+
         // 3. Reactivate customer if isolated and all overdue unpaid invoices are cleared
-        if (payment.customer.status === CustomerStatus.ISOLATED) {
+        if (payment.customer && payment.customer.status === CustomerStatus.ISOLATED) {
           const remainingUnpaidCount = await tx.invoice.count({
             where: {
               tenantId,
@@ -526,7 +1183,7 @@ export class PaymentService {
               data: {
                 tenantId,
                 userId: cashierUserId,
-                action: AuditAction.UPDATE,
+                action: AuditAction.REACTIVATE,
                 entity: 'CUSTOMER',
                 entityId: payment.customer.id,
                 details: JSON.stringify({ reason: 'Auto-reactivated after reported payment confirmed' })
@@ -542,9 +1199,16 @@ export class PaymentService {
             paymentId: payment.id,
             action: AuditAction.UPDATE,
             actorUserId: cashierUserId,
-            notes: 'Kasir memverifikasi dan menyetujui bukti pembayaran pelanggan',
+            notes:
+              excessAmount > 0
+                ? `Kasir memverifikasi pembayaran (kelebihan Rp ${excessAmount.toLocaleString('id-ID')} masuk ke saldo pelanggan)`
+                : 'Kasir memverifikasi dan menyetujui bukti pembayaran pelanggan',
             previousState: JSON.stringify({ status: PaymentStatus.PENDING_VERIFICATION }),
-            newState: JSON.stringify({ status: PaymentStatus.CONFIRMED, confirmedBy: cashierUserId })
+            newState: JSON.stringify({
+              status: PaymentStatus.CONFIRMED,
+              confirmedBy: cashierUserId,
+              excessCredited: excessAmount
+            })
           }
         });
 
@@ -555,15 +1219,23 @@ export class PaymentService {
             action: AuditAction.UPDATE,
             entity: 'PAYMENT',
             entityId: payment.id,
-            details: JSON.stringify({ action: 'CONFIRMED', receiptNumber: payment.receiptNumber, amount: payment.amount })
+            details: JSON.stringify({
+              action: 'CONFIRMED',
+              receiptNumber: payment.receiptNumber,
+              amount: payment.amount,
+              excessCredited: excessAmount
+            })
           }
         });
 
-        return updated;
+        return tx.payment.findUnique({
+          where: { id: updated.id },
+          include: PAYMENT_RECEIPT_INCLUDE
+        });
       } else {
         // REJECT (Bukti palsu / salah nominal / tidak masuk mutasi bank)
         if (!input.rejectionReason || input.rejectionReason.trim().length < 3) {
-          throw new Error('Alasan penolakan wajib diisi (minimal 3 karakter)');
+          throw httpError('Alasan penolakan wajib diisi (minimal 3 karakter)', 400);
         }
 
         const reason = input.rejectionReason.trim();
@@ -611,49 +1283,29 @@ export class PaymentService {
   // -------------------------------------------------------------
   // PAYMENT DETAIL (RECEIPT) & LOGS
   // -------------------------------------------------------------
-  async getPaymentById(tenantId: string, id: string) {
+  async getPaymentById(tenantId: string, id: string, restrictToUserId?: string) {
     const payment = await prisma.payment.findUnique({
       where: { id, tenantId },
-      include: {
-        customer: {
-          select: {
-            id: true,
-            customerNumber: true,
-            fullName: true,
-            phone: true,
-            installationAddress: true,
-            rtRw: true,
-            village: true,
-            district: true
-          }
-        },
-        allocations: {
-          include: {
-            invoice: {
-              include: {
-                items: true
-              }
-            }
-          }
-        },
-        tenant: {
-          select: {
-            name: true,
-            phone: true,
-            email: true,
-            address: true,
-            logoUrl: true,
-            invoiceHeader: true,
-            invoiceFooter: true
-          }
-        },
-        events: {
-          orderBy: { createdAt: 'desc' }
-        }
-      }
+      include: PAYMENT_RECEIPT_INCLUDE
     });
 
-    if (!payment) throw new Error('Pembayaran tidak ditemukan');
+    if (!payment) {
+      const err: any = new Error('Pembayaran tidak ditemukan');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (restrictToUserId) {
+      const isCreator = payment.events.some(
+        (ev) => ev.action === AuditAction.CREATE && ev.actorUserId === restrictToUserId
+      );
+      if (!isCreator) {
+        const err: any = new Error('Akses ditolak: Anda hanya dapat melihat setoran yang Anda catat sendiri');
+        err.statusCode = 403;
+        throw err;
+      }
+    }
+
     return payment;
   }
 
@@ -662,25 +1314,85 @@ export class PaymentService {
     query: {
       customerId?: string;
       status?: PaymentStatus;
+      methodType?: PaymentMethodType;
+      regionId?: string;
+      confirmedByUserId?: string;
+      search?: string;
       startDate?: string;
       endDate?: string;
       page?: number;
       limit?: number;
+      restrictToUserId?: string;
     }
   ) {
-    const page = Number(query.page) || 1;
-    const limit = Number(query.limit) || 20;
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(2000, Math.max(1, Number(query.limit) || 20));
     const skip = (page - 1) * limit;
 
     const where: any = { tenantId };
+    const andConditions: any[] = [];
 
     if (query.customerId) where.customerId = query.customerId;
     if (query.status) where.status = query.status;
+    if (query.methodType) where.methodType = query.methodType;
+    if (query.confirmedByUserId) where.confirmedByUserId = query.confirmedByUserId;
+
+    if (query.regionId && query.regionId !== 'ALL') {
+      andConditions.push({
+        OR: [
+          {
+            customer: {
+              services: {
+                some: {
+                  odpPort: {
+                    odp: {
+                      odc: { regionId: query.regionId }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            customerId: null,
+            regionIdSnap: query.regionId
+          }
+        ]
+      });
+    }
+
+    if (query.search && query.search.trim()) {
+      const q = query.search.trim();
+      andConditions.push({
+        OR: [
+          { receiptNumber: { contains: q, mode: 'insensitive' } },
+          { methodName: { contains: q, mode: 'insensitive' } },
+          { notes: { contains: q, mode: 'insensitive' } },
+          { customerNameSnap: { contains: q, mode: 'insensitive' } },
+          { customerNumberSnap: { contains: q, mode: 'insensitive' } },
+          { customer: { fullName: { contains: q, mode: 'insensitive' } } },
+          { customer: { customerNumber: { contains: q, mode: 'insensitive' } } }
+        ]
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
+    }
 
     if (query.startDate || query.endDate) {
       where.paidAt = {};
-      if (query.startDate) where.paidAt.gte = new Date(query.startDate);
-      if (query.endDate) where.paidAt.lte = new Date(query.endDate);
+      if (query.startDate) where.paidAt.gte = parseJakartaDateBoundary(query.startDate, false);
+      if (query.endDate) where.paidAt.lte = parseJakartaDateBoundary(query.endDate, true);
+    }
+
+    if (query.restrictToUserId) {
+      where.events = {
+        some: {
+          action: AuditAction.CREATE,
+          actorUserId: query.restrictToUserId
+        }
+      };
     }
 
     const [total, payments] = await Promise.all([
@@ -704,7 +1416,14 @@ export class PaymentService {
           allocations: {
             include: {
               invoice: {
-                select: { id: true, invoiceNumber: true, billingPeriod: true, totalAmount: true, remainingAmount: true }
+                select: {
+                  id: true,
+                  invoiceNumber: true,
+                  billingPeriod: true,
+                  totalAmount: true,
+                  remainingAmount: true,
+                  status: true
+                }
               }
             }
           },
@@ -727,13 +1446,48 @@ export class PaymentService {
       })
     ]);
 
+    const verifierIds = Array.from(
+      new Set(
+        payments
+          .map((p) => p.confirmedByUserId)
+          .filter((id): id is string => Boolean(id))
+      )
+    );
+    const verifiers =
+      verifierIds.length > 0
+        ? await prisma.user.findMany({
+            where: { tenantId, id: { in: verifierIds } },
+            select: { id: true, fullName: true, email: true, role: true, subRole: true }
+          })
+        : [];
+    const verifierMap = new Map(verifiers.map((u) => [u.id, u]));
+
+    const enriched = payments.map((p) => {
+      const liveVerifier = p.confirmedByUserId ? verifierMap.get(p.confirmedByUserId) || null : null;
+      return {
+        ...p,
+        confirmedByUser:
+          liveVerifier ||
+          (p.confirmedByNameSnap
+            ? {
+                id: p.confirmedByUserId || 'DELETED_USER',
+                fullName: p.confirmedByNameSnap,
+                email: '-',
+                role: 'STAFF',
+                subRole: null,
+                isDeleted: true
+              }
+            : null)
+      };
+    });
+
     return {
-      data: payments,
+      data: enriched,
       pagination: {
         page,
         limit,
         total,
-        totalPages: Math.ceil(total / limit)
+        totalPages: Math.max(1, Math.ceil(total / limit))
       }
     };
   }

@@ -124,28 +124,28 @@ export const StaffManagementPage: React.FC = () => {
     switch (subRole) {
       case StaffSubRole.BILLING_ADMIN:
         return (
-          <span className="px-2.5 py-1 bg-sky-100 text-sky-800 border border-sky-200 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs">
-            <CreditCard className="h-3.5 w-3.5 text-sky-600" />
+          <span className="px-2.5 py-1 bg-sky-100 dark:bg-sky-500/15 text-sky-800 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs">
+            <CreditCard className="h-3.5 w-3.5 text-[#FC4C13]" />
             <span>Admin Kasir (Billing)</span>
           </span>
         );
       case StaffSubRole.TECHNICIAN:
         return (
-          <span className="px-2.5 py-1 bg-amber-100 text-amber-900 border border-amber-200 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs">
-            <Wrench className="h-3.5 w-3.5 text-amber-700" />
+          <span className="px-2.5 py-1 bg-amber-100 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 border border-amber-200 dark:border-amber-500/30 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs">
+            <Wrench className="h-3.5 w-3.5 text-amber-800 dark:text-amber-300" />
             <span>Teknisi Lapangan</span>
           </span>
         );
       case StaffSubRole.CUSTOMER_SERVICE:
         return (
-          <span className="px-2.5 py-1 bg-indigo-100 text-indigo-900 border border-indigo-200 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs">
-            <Users className="h-3.5 w-3.5 text-indigo-700" />
+          <span className="px-2.5 py-1 bg-purple-100 dark:bg-violet-500/15 text-purple-800 dark:text-violet-300 border border-purple-200 dark:border-violet-500/30 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 shadow-2xs">
+            <Users className="h-3.5 w-3.5 text-[#FC4C13] dark:text-[#FF8259]" />
             <span>Customer Service</span>
           </span>
         );
       default:
         return (
-          <span className="px-2.5 py-1 bg-slate-100 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold">
+          <span className="px-2.5 py-1 bg-neutral-100 dark:bg-[#262626] text-neutral-900 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-semibold">
             {subRole || 'Staf Operasional'}
           </span>
         );
@@ -157,16 +157,18 @@ export const StaffManagementPage: React.FC = () => {
   const quotaPercent = Math.min(100, Math.round((quota.currentCount / (quota.maxStaff || 1)) * 100));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-            <Users className="h-5 w-5 text-sky-600" />
-            <span>Manajemen Akun Staf Operasional</span>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FC4C13]">
+            Administrasi Sistem
+          </p>
+          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-0.5">
+            Manajemen Akun Staf Operasional
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Kelola hak akses akun pegawai ISP Anda (Admin Kasir & Teknisi Lapangan). Kuota akun diatur dinamis sesuai paket SaaS Anda.
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">
+            Kelola hak akses akun pegawai ISP Anda (Admin Kasir & Teknisi Lapangan). Kuota akun diatur dinamis sesuai paket SaaS.
           </p>
         </div>
 
@@ -181,10 +183,10 @@ export const StaffManagementPage: React.FC = () => {
             resetCreateForm();
             setShowCreateModal(true);
           }}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all cursor-pointer ${
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
             quota.isQuotaFull
-              ? 'bg-slate-300 text-slate-600 cursor-not-allowed'
-              : 'bg-sky-600 hover:bg-sky-700 text-white shadow-sky-600/30'
+              ? 'bg-neutral-200 dark:bg-neutral-700 text-neutral-600 dark:text-neutral-400 cursor-not-allowed'
+              : 'bg-[#FC4C13] hover:bg-[#e0400d] text-white'
           }`}
         >
           <UserPlus className="h-4 w-4" />
@@ -192,148 +194,143 @@ export const StaffManagementPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Dynamic Quota Banner Card (Never Hardcoded, from Database) */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-sky-950 text-white rounded-2xl p-5 shadow-lg border border-slate-800 space-y-4">
+      {/* Dynamic Quota Overview Card */}
+      <div className="bg-white dark:bg-[#1D1D1D] rounded-xl p-5 border border-neutral-200 dark:border-neutral-800 border-t-2 border-t-[#FC4C13] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-sky-500/20 border border-sky-400/30 flex items-center justify-center text-sky-300">
-              <ShieldCheck className="h-6 w-6" />
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-sm md:text-base text-neutral-950 dark:text-white tabular-nums">
+                Kuota Staf ISP: {quota.currentCount} / {quota.maxStaff} Akun Terpakai
+              </span>
+              <span className="px-2 py-0.5 bg-neutral-100 dark:bg-[#262626] text-neutral-950 dark:text-white border border-neutral-200 dark:border-neutral-800 rounded text-[10px] font-mono font-semibold uppercase">
+                Paket {quota.planTier}
+              </span>
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-sm md:text-base">
-                  Kuota Staf ISP: {quota.currentCount} / {quota.maxStaff} Akun Terpakai
+            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+              {quota.remainingSlots > 0 ? (
+                <span>Tersedia <strong className="text-neutral-950 dark:text-white">{quota.remainingSlots} slot staf lagi</strong> yang dapat didaftarkan.</span>
+              ) : (
+                <span className="text-rose-600 dark:text-rose-400 font-semibold">
+                  Semua kuota staf terisi penuh ({quota.maxStaff} dari {quota.maxStaff} akun).
                 </span>
-                <span className="px-2 py-0.5 bg-sky-500/30 text-sky-200 border border-sky-400/30 rounded-full text-[10px] font-mono font-bold uppercase">
-                  Paket {quota.planTier}
-                </span>
-              </div>
-              <p className="text-xs text-slate-300 mt-0.5">
-                {quota.remainingSlots > 0 ? (
-                  <span>Tersedia <strong>{quota.remainingSlots} slot staf lagi</strong> yang dapat didaftarkan.</span>
-                ) : (
-                  <span className="text-amber-300 font-semibold">
-                    Semua kuota staf terisi penuh ({quota.maxStaff} dari {quota.maxStaff} akun).
-                  </span>
-                )}
-              </p>
-            </div>
+              )}
+            </p>
           </div>
 
           <div className="text-right">
-            <span className="text-xs text-slate-400 block">Kapasitas Kuota</span>
-            <span className="text-xl font-black text-sky-400">{quotaPercent}%</span>
+            <span className="text-xs text-neutral-600 dark:text-neutral-400 block">Kapasitas Kuota</span>
+            <span className="text-xl font-semibold text-neutral-950 dark:text-white tabular-nums">{quotaPercent}%</span>
           </div>
         </div>
 
         {/* Progress Bar */}
-        <div className="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
+        <div className="w-full bg-neutral-100 dark:bg-[#262626] rounded-full h-2 overflow-hidden">
           <div
-            className={`h-2.5 rounded-full transition-all duration-500 ${
+            className={`h-2 rounded-full transition-all duration-500 ${
               quotaPercent >= 100
-                ? 'bg-rose-500'
+                ? 'bg-rose-500/150'
                 : quotaPercent >= 75
-                ? 'bg-amber-400'
-                : 'bg-emerald-400'
+                ? 'bg-amber-500/150'
+                : 'bg-[#FC4C13]'
             }`}
             style={{ width: `${quotaPercent}%` }}
           />
         </div>
 
-        <div className="flex items-center gap-2 text-[11px] text-slate-400 pt-0.5">
-          <Info className="h-3.5 w-3.5 text-sky-400 flex-shrink-0" />
+        <div className="flex items-center gap-2 text-[11px] text-neutral-600 dark:text-neutral-400 pt-0.5">
+          <Info className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400 flex-shrink-0" />
           <span>
-            Batas kuota staf ini terhubung langsung dengan konfigurasi tenant di database (dapat di-upgrade fleksibel via panel admin tanpa perubahan kode).
+            Batas kuota staf terhubung langsung dengan konfigurasi tenant di database.
           </span>
         </div>
       </div>
 
       {/* Staff Table */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="p-4 border-b border-slate-200 flex justify-between items-center bg-white">
+      <div className="bg-white dark:bg-[#1D1D1D] rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden">
+        <div className="p-4 border-b border-neutral-200 dark:border-neutral-800 flex justify-between items-center bg-white dark:bg-[#1D1D1D]">
           <div className="flex items-center gap-2">
-            <h3 className="font-bold text-slate-800 text-sm">Daftar Pegawai & Akun Staf Aktif</h3>
-            <span className="text-xs bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-mono font-semibold">
+            <h3 className="font-semibold text-neutral-950 dark:text-white text-sm">Daftar Pegawai & Akun Staf Aktif</h3>
+            <span className="text-xs bg-neutral-100 dark:bg-[#262626] text-neutral-600 dark:text-neutral-400 px-2 py-0.5 rounded font-mono font-medium">
               {staffList.length} Akun
             </span>
           </div>
-          <span className="text-xs text-slate-500 hidden sm:inline">
+          <span className="text-xs text-neutral-600 dark:text-neutral-400 hidden sm:inline">
             Role Staf: Admin Kasir & Teknisi Lapangan
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
+            <thead className="bg-neutral-50 dark:bg-[#242424] text-neutral-600 dark:text-neutral-400 font-medium text-xs border-b border-neutral-200 dark:border-neutral-800">
               <tr>
-                <th className="py-3.5 px-4">Nama Pegawai</th>
-                <th className="py-3.5 px-4">Kategori Peran</th>
-                <th className="py-3.5 px-4">Kontak WhatsApp</th>
-                <th className="py-3.5 px-4">Status Akun</th>
-                <th className="py-3.5 px-4">Tanggal Dibuat</th>
-                <th className="py-3.5 px-4 text-right">Aksi</th>
+                <th className="py-3 px-4">Nama Pegawai</th>
+                <th className="py-3 px-4">Kategori Peran</th>
+                <th className="py-3 px-4">Kontak WhatsApp</th>
+                <th className="py-3 px-4">Status Akun</th>
+                <th className="py-3 px-4">Tanggal Dibuat</th>
+                <th className="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80">
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="py-8 text-center text-neutral-600 dark:text-neutral-400 text-xs">
                     Memuat data staf...
                   </td>
                 </tr>
               ) : staffList && staffList.length > 0 ? (
                 staffList.map((st: any) => (
-                  <tr key={st.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-4 px-4">
-                      <div className="font-semibold text-slate-900 text-sm">{st.fullName}</div>
-                      <div className="flex items-center gap-1.5 text-xs text-slate-500 mt-0.5 font-mono">
-                        <Mail className="h-3 w-3 text-slate-400" />
+                  <tr key={st.id} className="hover:bg-neutral-50 dark:hover:bg-[#242424]/70 transition-colors">
+                    <td className="py-3.5 px-4">
+                      <div className="font-medium text-neutral-950 dark:text-white text-sm">{st.fullName}</div>
+                      <div className="flex items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-400 mt-0.5 font-mono">
+                        <Mail className="h-3 w-3 text-neutral-600 dark:text-neutral-400" />
                         <span>{st.email}</span>
                       </div>
                     </td>
 
-                    <td className="py-4 px-4">{getSubRoleBadge(st.subRole)}</td>
+                    <td className="py-3.5 px-4">{getSubRoleBadge(st.subRole)}</td>
 
-                    <td className="py-4 px-4 font-mono text-slate-700 text-xs">
+                    <td className="py-3.5 px-4 font-mono text-neutral-950 dark:text-white text-xs">
                       {st.phone ? (
                         <div className="flex items-center gap-1.5">
-                          <Phone className="h-3.5 w-3.5 text-slate-400" />
+                          <Phone className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
                           <span>{st.phone}</span>
                         </div>
                       ) : (
-                        <span className="text-slate-400 italic">-</span>
+                        <span className="text-neutral-600 dark:text-neutral-400 italic">-</span>
                       )}
                     </td>
 
-                    <td className="py-4 px-4">
+                    <td className="py-3.5 px-4">
                       <button
                         type="button"
                         onClick={() => toggleStatusMutation.mutate(st.id)}
                         title={st.isActive ? 'Klik untuk menonaktifkan akun' : 'Klik untuk mengaktifkan akun'}
                         className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-                          st.isActive ? 'bg-emerald-600' : 'bg-slate-300'
+                          st.isActive ? 'bg-emerald-600' : 'bg-neutral-300 dark:bg-neutral-600'
                         }`}
                       >
                         <span
-                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow-md ring-0 transition duration-200 ease-in-out ${
+                          className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white dark:bg-[#1D1D1D] shadow-xs ring-0 transition duration-200 ease-in-out ${
                             st.isActive ? 'translate-x-5' : 'translate-x-0'
                           }`}
                         />
                       </button>
-                      <span className={`text-xs font-semibold ml-2 ${st.isActive ? 'text-emerald-700' : 'text-slate-400'}`}>
+                      <span className={`text-xs font-semibold ml-2 ${st.isActive ? 'text-emerald-800 dark:text-emerald-300' : 'text-neutral-600 dark:text-neutral-400'}`}>
                         {st.isActive ? 'Aktif' : 'Nonaktif'}
                       </span>
                     </td>
 
-                    <td className="py-4 px-4 text-xs text-slate-500">
+                    <td className="py-3.5 px-4 text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
                       {new Date(st.createdAt).toLocaleDateString('id-ID')}
                     </td>
 
-                    <td className="py-4 px-4 text-right">
+                    <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => openEditModal(st)}
-                          className="px-2.5 py-1.5 text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 border border-sky-200 rounded-lg text-xs font-semibold flex items-center gap-1 transition-all cursor-pointer"
+                          className="px-2.5 py-1.5 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
                           title="Edit Akun Staf"
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -341,7 +338,7 @@ export const StaffManagementPage: React.FC = () => {
                         </button>
                         <button
                           onClick={() => setStaffToDelete(st)}
-                          className="p-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border border-rose-200 rounded-lg text-xs transition-all cursor-pointer"
+                          className="p-1.5 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 rounded-lg text-xs transition-all cursor-pointer"
                           title="Hapus Akun Staf"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -352,11 +349,11 @@ export const StaffManagementPage: React.FC = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-400 text-xs">
+                  <td colSpan={6} className="py-10 text-center text-neutral-600 dark:text-neutral-400 text-xs">
                     <div className="flex flex-col items-center justify-center gap-2">
-                      <Users className="h-8 w-8 text-slate-300" />
-                      <span className="font-semibold text-slate-700">Belum ada akun staf yang didaftarkan.</span>
-                      <span className="text-slate-400 text-[11px]">
+                      <Users className="h-8 w-8 text-neutral-800 dark:text-neutral-300" />
+                      <span className="font-semibold text-neutral-900 dark:text-neutral-200">Belum ada akun staf yang didaftarkan.</span>
+                      <span className="text-neutral-600 dark:text-neutral-400 text-[11px]">
                         Klik tombol "+ Tambah Akun Staf" di atas untuk menambahkan Admin Kasir atau Teknisi Anda.
                       </span>
                     </div>
@@ -370,12 +367,12 @@ export const StaffManagementPage: React.FC = () => {
 
       {/* Modal Tambah Staf Baru */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Tambah Akun Staf Baru</h3>
-                <p className="text-slate-400 text-[11px]">
+                <h3 className="font-bold text-neutral-950 dark:text-white text-base">Tambah Akun Staf Baru</h3>
+                <p className="text-neutral-600 dark:text-neutral-400 text-[11px]">
                   Daftarkan pegawai dengan hak akses operasional (Kasir atau Teknisi)
                 </p>
               </div>
@@ -384,7 +381,7 @@ export const StaffManagementPage: React.FC = () => {
                   setShowCreateModal(false);
                   resetCreateForm();
                 }}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                className="p-1 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-200 rounded-full cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -432,29 +429,29 @@ export const StaffManagementPage: React.FC = () => {
               </div>
               {/* Kategori Peran (Pilihan Kasir vs Teknisi) */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">
-                  Kategori Peran Staf <span className="text-rose-500">*</span>
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1.5">
+                  Kategori Peran Staf <span className="text-rose-600 dark:text-rose-400">*</span>
                 </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div
                     onClick={() => setCreateSubRole(StaffSubRole.BILLING_ADMIN)}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       createSubRole === StaffSubRole.BILLING_ADMIN
-                        ? 'border-sky-500 bg-sky-50/70 text-sky-900 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300 text-slate-700 bg-white'
+                        ? 'border-[#FC4C13] bg-[#FC4C13]/15 text-neutral-950 dark:text-white shadow-xs'
+                        : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 text-neutral-900 dark:text-neutral-200 bg-white dark:bg-[#1D1D1D]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <CreditCard className="h-4 w-4 text-sky-600" />
+                      <CreditCard className="h-4 w-4 text-[#FC4C13]" />
                       <input
                         type="radio"
                         checked={createSubRole === StaffSubRole.BILLING_ADMIN}
                         onChange={() => setCreateSubRole(StaffSubRole.BILLING_ADMIN)}
-                        className="text-sky-600 cursor-pointer"
+                        className="text-[#FC4C13] cursor-pointer"
                       />
                     </div>
                     <span className="font-bold text-xs block">Admin Kasir</span>
-                    <span className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                    <span className="text-[10px] text-neutral-600 dark:text-neutral-400 leading-tight mt-0.5">
                       Catat pembayaran, verifikasi bukti transfer & kelola invoice.
                     </span>
                   </div>
@@ -463,21 +460,21 @@ export const StaffManagementPage: React.FC = () => {
                     onClick={() => setCreateSubRole(StaffSubRole.TECHNICIAN)}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       createSubRole === StaffSubRole.TECHNICIAN
-                        ? 'border-amber-500 bg-amber-50/70 text-amber-900 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300 text-slate-700 bg-white'
+                        ? 'border-amber-500 bg-amber-100 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 shadow-xs'
+                        : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 text-neutral-900 dark:text-neutral-200 bg-white dark:bg-[#1D1D1D]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <Wrench className="h-4 w-4 text-amber-600" />
+                      <Wrench className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                       <input
                         type="radio"
                         checked={createSubRole === StaffSubRole.TECHNICIAN}
                         onChange={() => setCreateSubRole(StaffSubRole.TECHNICIAN)}
-                        className="text-amber-600 cursor-pointer"
+                        className="text-amber-600 dark:text-amber-400 cursor-pointer"
                       />
                     </div>
                     <span className="font-bold text-xs block">Teknisi Lapangan</span>
-                    <span className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                    <span className="text-[10px] text-neutral-600 dark:text-neutral-400 leading-tight mt-0.5">
                       Kelola port ODP, survei kabel, dan aktivasi ONT pelanggan.
                     </span>
                   </div>
@@ -487,10 +484,10 @@ export const StaffManagementPage: React.FC = () => {
               {/* Nama Lengkap */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">
-                    Nama Lengkap Pegawai <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">
+                    Nama Lengkap Pegawai <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-mono">
                     {createName.length}/70
                   </span>
                 </div>
@@ -504,17 +501,17 @@ export const StaffManagementPage: React.FC = () => {
                   placeholder="misal: Ahmad Fauzi"
                   value={createName}
                   onChange={(e) => setCreateName(e.target.value.slice(0, 70))}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                 />
               </div>
 
               {/* Email Login */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">
-                    Email Login Akun <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">
+                    Email Login Akun <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-mono">
                     {createEmail.length}/100
                   </span>
                 </div>
@@ -531,17 +528,17 @@ export const StaffManagementPage: React.FC = () => {
                   placeholder="misal: ahmad.kasir@isp.net"
                   value={createEmail}
                   onChange={(e) => setCreateEmail(e.target.value.trim().toLowerCase().slice(0, 100))}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] font-mono"
                 />
               </div>
 
               {/* Password Awal */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">
-                    Password Awal Login <span className="text-rose-500">*</span>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">
+                    Password Awal Login <span className="text-rose-600 dark:text-rose-400">*</span>
                   </label>
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-mono">
                     {createPassword.length}/64
                   </span>
                 </div>
@@ -556,21 +553,21 @@ export const StaffManagementPage: React.FC = () => {
                   placeholder="Minimal 6 karakter"
                   value={createPassword}
                   onChange={(e) => setCreatePassword(e.target.value.slice(0, 64))}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] font-mono"
                 />
               </div>
 
               {/* No WhatsApp */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">
                     Nomor WhatsApp / HP Pegawai
                   </label>
                   <span
                     className={`text-[10px] font-mono ${
                       createPhone.length > 0 && (createPhone.length < 10 || createPhone.length > 15)
-                        ? 'text-amber-600 font-bold'
-                        : 'text-slate-400'
+                        ? 'text-amber-600 dark:text-amber-400 font-bold'
+                        : 'text-neutral-600 dark:text-neutral-400'
                     }`}
                   >
                     {createPhone.length}/15 digit
@@ -589,37 +586,37 @@ export const StaffManagementPage: React.FC = () => {
                     const cleanDigits = e.target.value.replace(/[^0-9]/g, '').slice(0, 15);
                     setCreatePhone(cleanDigits);
                   }}
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs focus:outline-none focus:ring-2 font-mono ${
+                  className={`w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border rounded-xl text-xs focus:outline-none focus:ring-2 font-mono ${
                     createPhone.length > 0 && (createPhone.length < 10 || createPhone.length > 15)
-                      ? 'border-amber-300 focus:ring-amber-500/20 focus:border-amber-500'
-                      : 'border-slate-200 focus:ring-sky-500/20 focus:border-sky-500'
+                      ? 'border-amber-200 dark:border-amber-500/30 focus:ring-amber-500/20 focus:border-amber-500'
+                      : 'border-neutral-200 dark:border-neutral-700 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]'
                   }`}
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
+                <span className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-1 block">
                   Hanya angka, panjang 10 - 15 digit (opsional)
                 </span>
                 {createPhone.length > 0 && createPhone.length < 10 && (
-                  <span className="text-[10px] text-amber-600 font-semibold mt-0.5 block">
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 block">
                     ⚠️ Nomor telepon minimal 10 digit (saat ini {createPhone.length} digit)
                   </span>
                 )}
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800">
                 <button
                   type="button"
                   onClick={() => {
                     setShowCreateModal(false);
                     resetCreateForm();
                   }}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
+                  className="px-4 py-2.5 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 rounded-xl font-semibold cursor-pointer transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={createMutation.isPending}
-                  className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold shadow-md shadow-sky-600/30 transition-all cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-xl font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
                 >
                   {createMutation.isPending ? 'Menyimpan...' : 'Simpan & Buat Akun'}
                 </button>
@@ -631,12 +628,12 @@ export const StaffManagementPage: React.FC = () => {
 
       {/* Modal Edit Staf */}
       {showEditModal && selectedStaffForEdit && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">Edit Data Akun Staf</h3>
-                <p className="text-slate-400 text-[11px] font-mono">{selectedStaffForEdit.email}</p>
+                <h3 className="font-bold text-neutral-950 dark:text-white text-base">Edit Data Akun Staf</h3>
+                <p className="text-neutral-600 dark:text-neutral-400 text-[11px] font-mono">{selectedStaffForEdit.email}</p>
               </div>
               <button
                 onClick={() => {
@@ -644,7 +641,7 @@ export const StaffManagementPage: React.FC = () => {
                   setSelectedStaffForEdit(null);
                   setEditNewPassword('');
                 }}
-                className="p-1 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                className="p-1 text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-neutral-200 rounded-full cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -690,27 +687,27 @@ export const StaffManagementPage: React.FC = () => {
               </div>
               {/* Kategori Peran */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1.5">Kategori Peran Staf</label>
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1.5">Kategori Peran Staf</label>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div
                     onClick={() => setEditSubRole(StaffSubRole.BILLING_ADMIN)}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       editSubRole === StaffSubRole.BILLING_ADMIN
-                        ? 'border-sky-500 bg-sky-50/70 text-sky-900 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300 text-slate-700 bg-white'
+                        ? 'border-[#FC4C13] bg-[#FC4C13]/15 text-neutral-950 dark:text-white shadow-xs'
+                        : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 text-neutral-900 dark:text-neutral-200 bg-white dark:bg-[#1D1D1D]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <CreditCard className="h-4 w-4 text-sky-600" />
+                      <CreditCard className="h-4 w-4 text-[#FC4C13]" />
                       <input
                         type="radio"
                         checked={editSubRole === StaffSubRole.BILLING_ADMIN}
                         onChange={() => setEditSubRole(StaffSubRole.BILLING_ADMIN)}
-                        className="text-sky-600 cursor-pointer"
+                        className="text-[#FC4C13] cursor-pointer"
                       />
                     </div>
                     <span className="font-bold text-xs block">Admin Kasir</span>
-                    <span className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                    <span className="text-[10px] text-neutral-600 dark:text-neutral-400 leading-tight mt-0.5">
                       Akses billing, kasir, invoice, dan kuitansi.
                     </span>
                   </div>
@@ -719,21 +716,21 @@ export const StaffManagementPage: React.FC = () => {
                     onClick={() => setEditSubRole(StaffSubRole.TECHNICIAN)}
                     className={`p-3 rounded-xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
                       editSubRole === StaffSubRole.TECHNICIAN
-                        ? 'border-amber-500 bg-amber-50/70 text-amber-900 shadow-xs'
-                        : 'border-slate-200 hover:border-slate-300 text-slate-700 bg-white'
+                        ? 'border-amber-500 bg-amber-100 dark:bg-amber-500/15 text-amber-900 dark:text-amber-200 shadow-xs'
+                        : 'border-neutral-200 dark:border-neutral-700 hover:border-neutral-300 dark:hover:border-neutral-600 text-neutral-900 dark:text-neutral-200 bg-white dark:bg-[#1D1D1D]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <Wrench className="h-4 w-4 text-amber-600" />
+                      <Wrench className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                       <input
                         type="radio"
                         checked={editSubRole === StaffSubRole.TECHNICIAN}
                         onChange={() => setEditSubRole(StaffSubRole.TECHNICIAN)}
-                        className="text-amber-600 cursor-pointer"
+                        className="text-amber-600 dark:text-amber-400 cursor-pointer"
                       />
                     </div>
                     <span className="font-bold text-xs block">Teknisi Lapangan</span>
-                    <span className="text-[10px] text-slate-500 leading-tight mt-0.5">
+                    <span className="text-[10px] text-neutral-600 dark:text-neutral-400 leading-tight mt-0.5">
                       Akses ODP, port mapping, dan aktivasi fisik.
                     </span>
                   </div>
@@ -743,8 +740,8 @@ export const StaffManagementPage: React.FC = () => {
               {/* Nama Lengkap */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">Nama Lengkap</label>
-                  <span className="text-[10px] text-slate-400 font-mono">
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">Nama Lengkap</label>
+                  <span className="text-[10px] text-neutral-600 dark:text-neutral-400 font-mono">
                     {editName.length}/70
                   </span>
                 </div>
@@ -757,19 +754,19 @@ export const StaffManagementPage: React.FC = () => {
                   maxLength={70}
                   value={editName}
                   onChange={(e) => setEditName(e.target.value.slice(0, 70))}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                 />
               </div>
 
               {/* Nomor Telepon */}
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">Nomor WhatsApp / HP</label>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">Nomor WhatsApp / HP</label>
                   <span
                     className={`text-[10px] font-mono ${
                       editPhone.length > 0 && (editPhone.length < 10 || editPhone.length > 15)
-                        ? 'text-amber-600 font-bold'
-                        : 'text-slate-400'
+                        ? 'text-amber-600 dark:text-amber-400 font-bold'
+                        : 'text-neutral-600 dark:text-neutral-400'
                     }`}
                   >
                     {editPhone.length}/15 digit
@@ -788,17 +785,17 @@ export const StaffManagementPage: React.FC = () => {
                     const cleanDigits = e.target.value.replace(/[^0-9]/g, '').slice(0, 15);
                     setEditPhone(cleanDigits);
                   }}
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-xs focus:outline-none focus:ring-2 font-mono ${
+                  className={`w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border rounded-xl text-xs focus:outline-none focus:ring-2 font-mono ${
                     editPhone.length > 0 && (editPhone.length < 10 || editPhone.length > 15)
-                      ? 'border-amber-300 focus:ring-amber-500/20 focus:border-amber-500'
-                      : 'border-slate-200 focus:ring-sky-500/20 focus:border-sky-500'
+                      ? 'border-amber-200 dark:border-amber-500/30 focus:ring-amber-500/20 focus:border-amber-500'
+                      : 'border-neutral-200 dark:border-neutral-700 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]'
                   }`}
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
+                <span className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-1 block">
                   Hanya angka, panjang 10 - 15 digit (opsional)
                 </span>
                 {editPhone.length > 0 && editPhone.length < 10 && (
-                  <span className="text-[10px] text-amber-600 font-semibold mt-0.5 block">
+                  <span className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold mt-0.5 block">
                     ⚠️ Nomor telepon minimal 10 digit (saat ini {editPhone.length} digit)
                   </span>
                 )}
@@ -806,11 +803,11 @@ export const StaffManagementPage: React.FC = () => {
 
               {/* Status Akun */}
               <div>
-                <label className="block font-bold text-slate-700 mb-1">Status Keaktifan Akun</label>
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Status Keaktifan Akun</label>
                 <select
                   value={editIsActive ? 'active' : 'inactive'}
                   onChange={(e) => setEditIsActive(e.target.value === 'active')}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-semibold focus:outline-none"
                 >
                   <option value="active">Aktif (Dapat Login)</option>
                   <option value="inactive">Nonaktif (Diblokir / Tidak Dapat Login)</option>
@@ -820,10 +817,10 @@ export const StaffManagementPage: React.FC = () => {
               {/* Reset Password Baru (Opsional) */}
               <div className="pt-1">
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block font-bold text-slate-700">
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">
                     <span>Ganti Password Baru</span>
                   </label>
-                  <span className="text-slate-400 font-normal text-[10px]">Opsional (Kosongkan jika tetap)</span>
+                  <span className="text-neutral-600 dark:text-neutral-400 font-normal text-[10px]">Opsional (Kosongkan jika tetap)</span>
                 </div>
                 <input
                   type="password"
@@ -834,11 +831,11 @@ export const StaffManagementPage: React.FC = () => {
                   placeholder="Masukkan password baru jika ingin diganti (min. 6 karakter)"
                   value={editNewPassword}
                   onChange={(e) => setEditNewPassword(e.target.value.slice(0, 64))}
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 font-mono"
+                  className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] font-mono"
                 />
               </div>
 
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -846,14 +843,14 @@ export const StaffManagementPage: React.FC = () => {
                     setSelectedStaffForEdit(null);
                     setEditNewPassword('');
                   }}
-                  className="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
+                  className="px-4 py-2.5 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 rounded-xl font-semibold cursor-pointer transition-colors"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={updateMutation.isPending}
-                  className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold shadow-md shadow-sky-600/30 transition-all cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2.5 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-xl font-bold shadow-sm transition-all cursor-pointer disabled:opacity-50"
                 >
                   {updateMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
@@ -865,24 +862,24 @@ export const StaffManagementPage: React.FC = () => {
 
       {/* Modal Konfirmasi Hapus */}
       {staffToDelete && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-xs">
-            <div className="flex items-center gap-3 text-rose-600">
-              <div className="h-10 w-10 rounded-xl bg-rose-50 flex items-center justify-center flex-shrink-0">
+        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400">
+              <div className="h-10 w-10 rounded-xl bg-rose-100 dark:bg-rose-500/15 flex items-center justify-center flex-shrink-0">
                 <Trash2 className="h-5 w-5" />
               </div>
-              <h3 className="font-bold text-slate-900 text-base">Hapus Akun Staf?</h3>
+              <h3 className="font-bold text-neutral-950 dark:text-white text-base">Hapus Akun Staf?</h3>
             </div>
 
-            <p className="text-slate-600 leading-relaxed">
+            <p className="text-neutral-800 dark:text-neutral-300 leading-relaxed">
               Apakah Anda yakin ingin menghapus akun staf <strong>{staffToDelete.fullName}</strong> ({staffToDelete.email})? Pegawai ini tidak akan bisa login lagi ke sistem.
             </p>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-200 dark:border-neutral-800">
               <button
                 type="button"
                 onClick={() => setStaffToDelete(null)}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-semibold cursor-pointer"
+                className="px-4 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 rounded-xl font-semibold cursor-pointer transition-colors"
               >
                 Batal
               </button>

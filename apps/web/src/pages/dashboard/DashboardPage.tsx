@@ -3,24 +3,11 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { Link } from 'react-router-dom';
 import {
-  DollarSign,
-  AlertTriangle,
-  Users,
-  WifiOff,
-  Network,
   CreditCard,
   UserPlus,
   Receipt,
-  ArrowUpRight,
-  TrendingUp,
-  BarChart3,
   CheckCircle2,
-  Package,
-  ShieldAlert,
-  Send,
-  Clock,
-  Layers,
-  Sparkles
+  Send
 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
@@ -40,7 +27,6 @@ export const DashboardPage: React.FC = () => {
     }).format(val || 0);
   };
 
-  // Helper untuk format nomor telepon ke format internasional WhatsApp (62xxx)
   const sanitizeWhatsAppNumber = (phone: string) => {
     if (!phone) return '';
     let cleaned = phone.replace(/\D/g, '');
@@ -50,7 +36,6 @@ export const DashboardPage: React.FC = () => {
     return cleaned;
   };
 
-  // Hitung selisih hari jatuh tempo
   const getDueDateLabel = (dueDateStr: string) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -61,309 +46,269 @@ export const DashboardPage: React.FC = () => {
 
     if (diffDays < 0) {
       return (
-        <span className="px-2.5 py-1 bg-rose-100 text-rose-800 rounded-full text-xs font-bold inline-flex items-center gap-1">
-          <AlertTriangle className="h-3 w-3" />
-          <span>Lewat {Math.abs(diffDays)} hari</span>
+        <span className="inline-flex items-center gap-1.5 text-rose-700 dark:text-rose-300 bg-rose-100 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 px-2 py-0.5 rounded-md text-xs font-medium">
+          <span className="h-1.5 w-1.5 rounded-full bg-rose-400" />
+          Lewat {Math.abs(diffDays)} hari
         </span>
       );
     } else if (diffDays === 0) {
       return (
-        <span className="px-2.5 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-bold inline-flex items-center gap-1">
-          <Clock className="h-3 w-3" />
-          <span>Jatuh Tempo Hari Ini</span>
+        <span className="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded-md text-xs font-medium">
+          <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+          Hari Ini
         </span>
       );
     } else if (diffDays <= 3) {
       return (
-        <span className="px-2.5 py-1 bg-amber-50 text-amber-800 border border-amber-200 rounded-full text-xs font-semibold inline-flex items-center gap-1">
-          <span>{diffDays} hari lagi</span>
+        <span className="inline-flex items-center gap-1.5 text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 px-2 py-0.5 rounded-md text-xs font-medium">
+          {diffDays} hari lagi
         </span>
       );
     } else {
       return (
-        <span className="text-slate-600 text-xs font-medium">
+        <span className="text-neutral-600 dark:text-neutral-400 text-xs tabular-nums">
           {due.toLocaleDateString('id-ID')}
         </span>
       );
     }
   };
 
-  // Hitung nilai tertinggi tren keuangan untuk skala tinggi bar chart
   const maxTrendAmount = Math.max(
     ...(data?.monthlyTrend?.map((m: any) => Math.max(m.billed || 0, m.paid || 0)) || [1000000])
   );
 
   return (
     <div className="space-y-6">
-      {/* Top Banner / Welcome */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-sky-900 via-indigo-900 to-slate-900 rounded-2xl p-6 text-white shadow-xl">
+      {/* Clean Editorial Page Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-5 border-b border-neutral-200 dark:border-neutral-800">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="px-2.5 py-0.5 bg-sky-500/30 text-sky-200 border border-sky-400/30 rounded-full text-[11px] font-semibold flex items-center gap-1">
-              <Sparkles className="h-3 w-3" />
-              Sistem Operasional ISP FTTH
-            </span>
-          </div>
-          <h2 className="text-xl md:text-2xl font-bold mt-2">Ringkasan Operasional & Keuangan</h2>
-          <p className="text-xs md:text-sm text-sky-200/90 mt-1">
-            Pantau arus kas real-time, status tagihan kritis, utilisasi port ODP, dan pipeline pelanggan.
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FC4C13]">
+            Ringkasan Operasional
+          </p>
+          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-0.5">
+            Keuangan & Performa Jaringan
+          </h2>
+          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-1">
+            Arus kas bulanan, tagihan jatuh tempo, utilisasi port ODP, dan pipeline pelanggan.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/customers/new"
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-sky-500 hover:bg-sky-400 text-white rounded-xl text-xs font-semibold shadow-md transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-lg text-xs font-semibold transition-colors shadow-xs"
           >
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-3.5 w-3.5 text-neutral-950" />
             <span>Pendaftaran Baru</span>
           </Link>
           <Link
-            to="/payments"
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-md transition-all cursor-pointer"
+            to="/billing"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-lg text-xs font-semibold transition-colors shadow-xs"
           >
-            <CreditCard className="h-4 w-4" />
-            <span>Catat Bayar</span>
+            <Receipt className="h-3.5 w-3.5 text-neutral-950" />
+            <span>Generate Tagihan</span>
           </Link>
           <Link
-            to="/billing"
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white border border-white/20 rounded-xl text-xs font-semibold transition-all cursor-pointer"
+            to="/payments"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-lg text-xs font-medium transition-colors"
           >
-            <Receipt className="h-4 w-4" />
-            <span>Generate Tagihan</span>
+            <CreditCard className="h-3.5 w-3.5" />
+            <span>Catat Bayar</span>
           </Link>
         </div>
       </div>
 
-      {/* KPI Cards (4 Kolom Utama) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Pendapatan Bulan Ini */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Pendapatan Bulan Ini
-            </span>
-            <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <DollarSign className="h-5 w-5" />
+      {/* Asymmetric Focal Summary: Financial Ledger (Left 7 cols) vs Customer Pulse (Right 5 cols) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Primary Financial Focus */}
+        <div className="lg:col-span-7 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800">
+          <div className="p-4 sm:p-6 flex flex-col justify-between">
+            <div>
+              <span className="text-md font-medium text-neutral-600 dark:text-neutral-400">Pendapatan Bulan Ini</span>
+              <div className="text-2xl sm:text-3xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-2 tabular-nums">
+                {isLoading ? '...' : formatRupiah(data?.revenueThisMonth)}
+              </div>
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-extrabold text-slate-900">
-              {isLoading ? '...' : formatRupiah(data?.revenueThisMonth)}
-            </div>
-            <div className="flex items-center justify-between text-xs mt-2 pt-2 border-t border-slate-100">
-              <span className="text-slate-500">Collection Rate:</span>
-              <span className="font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
+            <div className="mt-5 pt-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs">
+              <span className="text-neutral-600 dark:text-neutral-400">Collection Rate</span>
+              <span className="font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {isLoading ? '...' : `${data?.collectionRate ?? 100}%`}
               </span>
             </div>
           </div>
-        </div>
 
-        {/* Total Tunggakan */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Tunggakan
-            </span>
-            <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="h-5 w-5" />
+          <div className="p-4 sm:p-6 flex flex-col justify-between">
+            <div>
+              <span className="text-md font-medium text-neutral-600 dark:text-neutral-400">Total Tunggakan</span>
+              <div
+                className={`text-2xl sm:text-3xl font-semibold tracking-tight mt-2 tabular-nums ${(data?.unpaidAmount || 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-neutral-950 dark:text-white'
+                  }`}
+              >
+                {isLoading ? '...' : formatRupiah(data?.unpaidAmount)}
+              </div>
             </div>
-          </div>
-          <div className="mt-3">
-            <div className={`text-2xl font-extrabold ${data?.unpaidAmount > 0 ? 'text-rose-600' : 'text-slate-900'}`}>
-              {isLoading ? '...' : formatRupiah(data?.unpaidAmount)}
-            </div>
-            <div className="flex items-center justify-between text-xs mt-2 pt-2 border-t border-slate-100">
-              <span className="text-slate-500">Invoice Belum Lunas:</span>
-              <span className="font-bold text-slate-800">
+            <div className="mt-5 pt-3 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between text-xs">
+              <span className="text-neutral-600 dark:text-neutral-400">Invoice Belum Lunas</span>
+              <span className="font-semibold text-neutral-950 dark:text-white tabular-nums">
                 {isLoading ? '...' : `${data?.unpaidInvoiceCount || 0} tagihan`}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Pelanggan Aktif + MRR & ARPU */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Pelanggan Aktif
-            </span>
-            <div className="h-10 w-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
-              <Users className="h-5 w-5" />
+        {/* Secondary Operational Summary */}
+        <div className="lg:col-span-5 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl grid grid-cols-2 divide-x divide-neutral-200 dark:divide-neutral-800">
+          <div className="p-4 sm:p-6 flex flex-col justify-between">
+            <div>
+              <span className="text-md font-medium text-neutral-600 dark:text-neutral-400">Pelanggan Aktif</span>
+              <div className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-2 tabular-nums">
+                {isLoading ? '...' : data?.activeCustomerCount || 0}
+              </div>
+              <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 tabular-nums">
+                ARPU {isLoading ? '...' : formatRupiah(data?.arpu)}
+              </div>
+            </div>
+            <div className="mt-4 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs text-neutral-600 dark:text-neutral-400 tabular-nums">
+              MRR <span className="text-neutral-950 dark:text-white font-medium">{isLoading ? '...' : formatRupiah(data?.mrr)}</span>
             </div>
           </div>
-          <div className="mt-3">
-            <div className="text-2xl font-extrabold text-slate-900 flex items-baseline gap-2">
-              <span>{isLoading ? '...' : data?.activeCustomerCount || 0}</span>
-              <span className="text-xs font-normal text-slate-500">Pelanggan</span>
-            </div>
-            <div className="flex items-center justify-between text-xs mt-2 pt-2 border-t border-slate-100">
-              <span className="text-slate-500">MRR: {isLoading ? '...' : formatRupiah(data?.mrr)}</span>
-              <span className="font-semibold text-sky-700 bg-sky-50 px-2 py-0.5 rounded text-[11px]">
-                ARPU: {isLoading ? '...' : formatRupiah(data?.arpu)}
-              </span>
-            </div>
-          </div>
-        </div>
 
-        {/* Pelanggan Terisolir */}
-        <div className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Pelanggan Terisolir
-            </span>
-            <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <WifiOff className="h-5 w-5" />
+          <div className="p-4 sm:p-6 flex flex-col justify-between">
+            <div>
+              <span className="text-md font-medium text-neutral-600 dark:text-neutral-400">Terisolir</span>
+              <div
+                className={`text-xl sm:text-2xl font-semibold tracking-tight mt-2 tabular-nums ${(data?.isolatedCustomerCount || 0) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-neutral-950 dark:text-white'
+                  }`}
+              >
+                {isLoading ? '...' : data?.isolatedCustomerCount || 0}
+              </div>
+              <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-1">Layanan ditangguhkan</div>
             </div>
-          </div>
-          <div className="mt-3">
-            <div className="text-2xl font-extrabold text-amber-600 flex items-baseline gap-2">
-              <span>{isLoading ? '...' : data?.isolatedCustomerCount || 0}</span>
-              <span className="text-xs font-normal text-slate-500">Pelanggan</span>
-            </div>
-            <div className="flex items-center justify-between text-xs mt-2 pt-2 border-t border-slate-100">
-              <span className="text-slate-500">Status Isolir:</span>
-              <span className="text-[11px] text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-medium">
-                Tagihan ditangguhkan
-              </span>
+            <div className="mt-4 pt-3 border-t border-neutral-200 dark:border-neutral-800 text-xs">
+              <Link to="/customers" className="font-medium text-neutral-950 dark:text-white hover:text-[#FC4C13] transition-colors">
+                Lihat Pelanggan →
+              </Link>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Pipeline Status Pelanggan (Funnel Pasang Baru & Operasional) */}
-      <div className="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
-        <div className="flex items-center justify-between mb-3 px-1">
-          <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-            <Layers className="h-4 w-4 text-sky-600" />
-            <span>Pipeline Pelanggan & Alur Pemasangan Baru</span>
+      {/* Pipeline Status Pelanggan (Hairline Segmented Strip) */}
+      <div className="bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-neutral-950 dark:text-white">
+            Pipeline Pemasangan & Status Pelanggan
           </h3>
-          <Link to="/customers" className="text-xs text-sky-600 hover:underline font-semibold">
+          <Link to="/customers" className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] transition-colors">
             Kelola Pelanggan →
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-          {/* Menunggu Survei */}
-          <Link
-            to="/customers"
-            className="p-3 rounded-xl bg-amber-50/70 hover:bg-amber-100/80 border border-amber-200/80 transition-all flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-amber-800">Menunggu Survei</span>
-              <span className="h-2 w-2 rounded-full bg-amber-500"></span>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800">
+          <Link to="/customers" className="p-4 hover:bg-neutral-50 dark:hover:bg-[#242424] transition-colors block">
+            <div className="flex items-center gap-2 text-xs font-medium text-neutral-800 dark:text-neutral-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+              <span>Menunggu Survei</span>
             </div>
-            <div className="mt-2 text-xl font-extrabold text-amber-900">
+            <div className="text-xl font-semibold text-neutral-950 dark:text-white mt-2 tabular-nums">
               {isLoading ? '...' : data?.surveyPendingCount || 0}
             </div>
-            <span className="text-[11px] text-amber-700 mt-0.5">Perlu cek jalur kabel</span>
+            <div className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">Perlu cek jalur kabel</div>
           </Link>
 
-          {/* Terjadwal Instalasi */}
-          <Link
-            to="/customers"
-            className="p-3 rounded-xl bg-sky-50/70 hover:bg-sky-100/80 border border-sky-200/80 transition-all flex flex-col justify-between"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-sky-800">Jadwal Pasang</span>
-              <span className="h-2 w-2 rounded-full bg-sky-500"></span>
+          <Link to="/customers" className="p-4 hover:bg-neutral-50 dark:hover:bg-[#242424] transition-colors block">
+            <div className="flex items-center gap-2 text-xs font-medium text-neutral-800 dark:text-neutral-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+              <span>Jadwal Pasang</span>
             </div>
-            <div className="mt-2 text-xl font-extrabold text-sky-900">
+            <div className="text-xl font-semibold text-neutral-950 dark:text-white mt-2 tabular-nums">
               {isLoading ? '...' : data?.scheduledCount || 0}
             </div>
-            <span className="text-[11px] text-sky-700 mt-0.5">Siap tarik kabel & ONT</span>
+            <div className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">Siap tarik kabel & ONT</div>
           </Link>
 
-          {/* Aktif Berlangganan */}
-          <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-emerald-800">Aktif Normal</span>
-              <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
+          <div className="p-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-neutral-800 dark:text-neutral-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span>Aktif Normal</span>
             </div>
-            <div className="mt-2 text-xl font-extrabold text-emerald-900">
+            <div className="text-xl font-semibold text-emerald-600 dark:text-emerald-400 mt-2 tabular-nums">
               {isLoading ? '...' : data?.activeCustomerCount || 0}
             </div>
-            <span className="text-[11px] text-emerald-700 mt-0.5">Koneksi PPPoE aktif</span>
+            <div className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">Koneksi PPPoE aktif</div>
           </div>
 
-          {/* Terisolir */}
-          <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 flex flex-col justify-between">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-rose-800">Terisolir</span>
-              <span className="h-2 w-2 rounded-full bg-rose-500"></span>
+          <div className="p-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-neutral-800 dark:text-neutral-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+              <span>Terisolir</span>
             </div>
-            <div className="mt-2 text-xl font-extrabold text-rose-900">
+            <div className="text-xl font-semibold text-rose-600 dark:text-rose-400 mt-2 tabular-nums">
               {isLoading ? '...' : data?.isolatedCustomerCount || 0}
             </div>
-            <span className="text-[11px] text-rose-700 mt-0.5">Menunggak tagihan</span>
+            <div className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">Menunggak tagihan</div>
           </div>
 
-          {/* Berhenti (Terminated) */}
-          <div className="p-3 rounded-xl bg-slate-100/70 border border-slate-200 flex flex-col justify-between col-span-2 sm:col-span-1">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-700">Berhenti Layanan</span>
-              <span className="h-2 w-2 rounded-full bg-slate-400"></span>
+          <div className="p-4 col-span-2 sm:col-span-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-neutral-800 dark:text-neutral-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#808080]" />
+              <span>Berhenti</span>
             </div>
-            <div className="mt-2 text-xl font-extrabold text-slate-800">
+            <div className="text-xl font-semibold text-neutral-950 dark:text-white mt-2 tabular-nums">
               {isLoading ? '...' : data?.terminatedCount || 0}
             </div>
-            <span className="text-[11px] text-slate-500 mt-0.5">Port sudah dilepas</span>
+            <div className="text-[11px] text-neutral-600 dark:text-neutral-400 mt-0.5">Port sudah dilepas</div>
           </div>
         </div>
       </div>
 
-      {/* Row: Tren Keuangan 6 Bulan & Komposisi Paket Internet */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Grafik Tren Keuangan 6 Bulan */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      {/* Row: Tren Arus Kas 6 Bulan & Komposisi Paket */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Bar Chart */}
+        <div className="lg:col-span-8 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-neutral-200 dark:border-neutral-800">
             <div>
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-sky-600" />
-                <span>Tren Arus Kas 6 Bulan Terakhir</span>
+              <h3 className="text-sm font-semibold text-neutral-950 dark:text-white">
+                Tren Arus Kas 6 Bulan Terakhir
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Perbandingan potensi invoice terbit vs realisasi pembayaran kasir masuk.
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+                Perbandingan invoice terbit terhadap realisasi pembayaran masuk.
               </p>
             </div>
-            <div className="flex items-center gap-4 text-xs font-medium">
-              <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="h-3 w-3 rounded bg-sky-500 inline-block"></span>
+            <div className="flex items-center gap-4 text-xs text-neutral-600 dark:text-neutral-400">
+              <span className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-xs bg-neutral-200 dark:bg-neutral-700 inline-block" />
                 Tagihan Terbit
               </span>
-              <span className="flex items-center gap-1.5 text-slate-600">
-                <span className="h-3 w-3 rounded bg-emerald-500 inline-block"></span>
+              <span className="flex items-center gap-1.5 text-neutral-950 dark:text-white font-medium">
+                <span className="h-2.5 w-2.5 rounded-xs bg-[#FC4C13] inline-block" />
                 Pembayaran Masuk
               </span>
             </div>
           </div>
 
-          {/* Bar Chart Visual */}
-          <div className="pt-4">
-            <div className="grid grid-cols-6 gap-2 sm:gap-4 h-48 items-end border-b border-slate-200 pb-2">
+          <div className="pt-2">
+            <div className="grid grid-cols-6 gap-2 sm:gap-4 h-40 sm:h-48 items-end border-b border-neutral-200 dark:border-neutral-800 pb-2">
               {data?.monthlyTrend?.map((m: any, idx: number) => {
                 const billedHeight = maxTrendAmount > 0 ? Math.round((m.billed / maxTrendAmount) * 100) : 0;
                 const paidHeight = maxTrendAmount > 0 ? Math.round((m.paid / maxTrendAmount) * 100) : 0;
 
                 return (
                   <div key={idx} className="flex flex-col items-center h-full justify-end group relative">
-                    {/* Tooltip on Hover */}
-                    <div className="absolute -top-12 z-20 hidden group-hover:flex flex-col items-center bg-slate-900 text-white text-[10px] py-1.5 px-2.5 rounded-lg shadow-xl whitespace-nowrap pointer-events-none">
+                    <div className="absolute -top-12 z-20 hidden group-hover:flex flex-col items-center bg-neutral-100 dark:bg-[#262626] text-neutral-950 dark:text-white border border-neutral-200 dark:border-neutral-700 text-[10px] py-1.5 px-2.5 rounded-md whitespace-nowrap pointer-events-none">
                       <div>Tagihan: {formatRupiah(m.billed)}</div>
-                      <div className="text-emerald-400">Bayar: {formatRupiah(m.paid)}</div>
-                      <div className="text-slate-400">Rate: {m.collectionRate}%</div>
+                      <div className="text-[#FC4C13] font-medium">Bayar: {formatRupiah(m.paid)}</div>
+                      <div className="text-neutral-600 dark:text-neutral-400">Rate: {m.collectionRate}%</div>
                     </div>
 
-                    <div className="flex items-end gap-1 sm:gap-2 h-full w-full justify-center">
-                      {/* Billed Bar */}
+                    <div className="flex items-end gap-1 sm:gap-1.5 h-full w-full justify-center">
                       <div
-                        className="w-3.5 sm:w-6 bg-sky-200 hover:bg-sky-300 rounded-t transition-all"
+                        className="w-3.5 sm:w-6 bg-neutral-200 dark:bg-neutral-700 hover:bg-neutral-300 dark:hover:bg-neutral-600 rounded-t-sm transition-colors"
                         style={{ height: `${Math.max(6, billedHeight)}%` }}
                         title={`Tagihan Terbit: ${formatRupiah(m.billed)}`}
                       />
-                      {/* Paid Bar */}
                       <div
-                        className="w-3.5 sm:w-6 bg-emerald-500 hover:bg-emerald-600 rounded-t transition-all shadow-xs"
+                        className="w-3.5 sm:w-6 bg-[#FC4C13] hover:bg-[#e0400d] rounded-t-sm transition-colors"
                         style={{ height: `${Math.max(6, paidHeight)}%` }}
                         title={`Pembayaran Diterima: ${formatRupiah(m.paid)}`}
                       />
@@ -373,27 +318,25 @@ export const DashboardPage: React.FC = () => {
               })}
             </div>
 
-            {/* Labels di bawah Chart */}
-            <div className="grid grid-cols-6 gap-2 sm:gap-4 pt-2 text-center">
+            <div className="grid grid-cols-6 gap-2 sm:gap-4 pt-2.5 text-center">
               {data?.monthlyTrend?.map((m: any, idx: number) => (
                 <div key={idx} className="text-xs">
-                  <div className="font-semibold text-slate-700">{m.label}</div>
-                  <div className="text-[10px] text-emerald-600 font-medium">{m.collectionRate}%</div>
+                  <div className="font-medium text-neutral-950 dark:text-white">{m.label}</div>
+                  <div className="text-[11px] text-neutral-600 dark:text-neutral-400 tabular-nums">{m.collectionRate}%</div>
                 </div>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Komposisi Paket Internet Aktif */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4 flex flex-col justify-between">
+        {/* Market Share Paket Layanan */}
+        <div className="lg:col-span-4 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                <Package className="h-4 w-4 text-sky-600" />
-                <span>Market Share Paket Layanan</span>
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-200 dark:border-neutral-800">
+              <h3 className="text-sm font-semibold text-neutral-950 dark:text-white">
+                Distribusi Paket Layanan
               </h3>
-              <Link to="/packages" className="text-xs text-sky-600 hover:underline font-semibold">
+              <Link to="/packages" className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] transition-colors">
                 Kelola →
               </Link>
             </div>
@@ -403,15 +346,19 @@ export const DashboardPage: React.FC = () => {
                 data.packageDistribution.map((pkg: any, idx: number) => (
                   <div key={idx} className="space-y-1.5">
                     <div className="flex justify-between items-center text-xs">
-                      <span className="font-semibold text-slate-800">{pkg.name}</span>
-                      <span className="text-slate-500 font-mono">
-                        {pkg.count} Plg ({pkg.percentage}%)
+                      <span className="font-medium text-neutral-950 dark:text-white">{pkg.name}</span>
+                      <span className="text-neutral-600 dark:text-neutral-400 tabular-nums">
+                        {pkg.count} plg ({pkg.percentage}%)
                       </span>
                     </div>
-                    <div className="w-full bg-slate-100 rounded-full h-2.5 overflow-hidden">
+                    <div className="w-full bg-neutral-100 dark:bg-[#262626] rounded-full h-1.5 overflow-hidden">
                       <div
-                        className={`h-2.5 rounded-full transition-all ${
-                          idx === 0 ? 'bg-sky-500' : idx === 1 ? 'bg-indigo-500' : 'bg-emerald-500'
+                        className={`h-1.5 rounded-full ${
+                          idx === 0
+                            ? 'bg-[#FC4C13]'
+                            : idx === 1
+                            ? 'bg-neutral-800 dark:bg-neutral-300'
+                            : 'bg-[#808080]'
                         }`}
                         style={{ width: `${pkg.percentage}%` }}
                       />
@@ -419,87 +366,87 @@ export const DashboardPage: React.FC = () => {
                   </div>
                 ))
               ) : (
-                <div className="py-8 text-center text-slate-400 text-xs">
-                  Belum ada pelanggan aktif yang terikat paket.
+                <div className="py-8 text-center text-neutral-600 dark:text-neutral-400 text-xs">
+                  Belum ada pelanggan aktif atau terisolir yang terikat paket.
                 </div>
               )}
             </div>
           </div>
 
-          <div className="p-3 bg-sky-50/70 border border-sky-100 rounded-xl text-xs text-sky-800 flex items-center gap-2 mt-4">
-            <TrendingUp className="h-4 w-4 text-sky-600 flex-shrink-0" />
-            <span>Data didasarkan pada pelanggan berstatus aktif di database.</span>
+          <div className="pt-4 mt-6 border-t border-neutral-200 dark:border-neutral-800 text-[13px] text-neutral-600 dark:text-neutral-400">
+            Berdasarkan pelanggan aktif &amp; terisolir saat ini.
           </div>
         </div>
       </div>
 
-      {/* Row: Tagihan Kritis & Penagihan Cepat + Kapasitas Jaringan ODP */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Tagihan Kritis & Penagihan Cepat (2 Kolom) */}
-        <div className="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+      {/* Row: Tagihan Kritis & Kapasitas ODP */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Tagihan Kritis */}
+        <div className="lg:col-span-8 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden flex flex-col justify-between">
+          <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-rose-600" />
-                <span>Tagihan Kritis & Tindakan Penagihan Cepat</span>
+              <h3 className="text-sm font-semibold text-neutral-950 dark:text-white">
+                Tagihan Kritis & Penagihan Cepat
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Pelanggan yang sudah jatuh tempo atau mendekati tanggal isolir otomatis.
+              <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+                Pelanggan yang sudah jatuh tempo atau mendekati batas isolir.
               </p>
             </div>
-            <Link to="/billing" className="text-xs text-sky-600 hover:underline font-semibold">
+            <Link to="/billing" className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] transition-colors">
               Semua Tagihan →
             </Link>
           </div>
 
-          <div className="overflow-x-auto border border-slate-200 rounded-xl overflow-hidden">
+          <div className="overflow-x-auto flex-1">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
+              <thead className="bg-neutral-50 dark:bg-[#242424] text-neutral-600 dark:text-neutral-400 font-medium text-xs border-b border-neutral-200 dark:border-neutral-800">
                 <tr>
-                  <th className="py-3 px-3.5">Invoice</th>
-                  <th className="py-3 px-3.5">Pelanggan</th>
-                  <th className="py-3 px-3.5 text-right">Sisa Tagihan</th>
-                  <th className="py-3 px-3.5">Jatuh Tempo</th>
-                  <th className="py-3 px-3.5 text-right">Aksi Cepat</th>
+                  <th className="py-3 px-4">Invoice</th>
+                  <th className="py-3 px-4">Pelanggan</th>
+                  <th className="py-3 px-4 text-right">Sisa Tagihan</th>
+                  <th className="py-3 px-4">Jatuh Tempo</th>
+                  <th className="py-3 px-4 text-right">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200/80">
+              <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {data?.criticalInvoices && data.criticalInvoices.length > 0 ? (
                   data.criticalInvoices.map((inv: any) => {
-                    const waNumber = sanitizeWhatsAppNumber(inv.customer.phone);
-                    const waMessage = `Halo Bpk/Ibu ${inv.customer.fullName}, kami dari PT Neko Fiber Solusindo menginformasikan tagihan internet Anda no. ${inv.invoiceNumber} sebesar ${formatRupiah(inv.remainingAmount)} jatuh tempo pada ${new Date(inv.dueDate).toLocaleDateString('id-ID')}. Mohon untuk melakukan pembayaran agar layanan internet tetap aktif. Terima kasih.`;
+                    const custName = inv.customer?.fullName || inv.customerNameSnap || 'Pelanggan Dihapus';
+                    const custPhone = inv.customer?.phone || inv.customerPhoneSnap || '';
+                    const waNumber = sanitizeWhatsAppNumber(custPhone);
+                    const waMessage = `Halo Bpk/Ibu ${custName}, kami dari PT Neko Fiber Solusindo menginformasikan tagihan internet Anda no. ${inv.invoiceNumber} sebesar ${formatRupiah(inv.remainingAmount)} jatuh tempo pada ${new Date(inv.dueDate).toLocaleDateString('id-ID')}. Mohon untuk melakukan pembayaran agar layanan internet tetap aktif. Terima kasih.`;
                     const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`;
 
                     return (
-                      <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="py-3.5 px-3.5 font-mono font-semibold text-sky-700 text-xs">
+                      <tr key={inv.id} className="hover:bg-neutral-50 dark:hover:bg-[#242424] transition-colors">
+                        <td className="py-3.5 px-4 font-mono text-neutral-950 dark:text-white text-xs">
                           {inv.invoiceNumber}
                         </td>
-                        <td className="py-3.5 px-3.5">
-                          <div className="font-semibold text-slate-900 text-sm">{inv.customer.fullName}</div>
-                          <div className="text-xs text-slate-500 font-mono mt-0.5">{inv.customer.phone}</div>
+                        <td className="py-3.5 px-4">
+                          <div className="font-medium text-neutral-950 dark:text-white text-sm">{custName}</div>
+                          <div className="text-xs text-neutral-600 dark:text-neutral-400 font-mono mt-0.5">{custPhone || '-'}</div>
                         </td>
-                        <td className="py-3.5 px-3.5 text-right font-bold text-rose-600 text-sm">
+                        <td className="py-3.5 px-4 text-right font-semibold text-rose-600 dark:text-rose-400 text-sm tabular-nums">
                           {formatRupiah(inv.remainingAmount)}
                         </td>
-                        <td className="py-3.5 px-3.5">{getDueDateLabel(inv.dueDate)}</td>
-                        <td className="py-3.5 px-3.5 text-right">
-                          <div className="flex items-center justify-end gap-2">
+                        <td className="py-3.5 px-4">{getDueDateLabel(inv.dueDate)}</td>
+                        <td className="py-3.5 px-4 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
                             {waNumber ? (
                               <a
                                 href={waUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="px-2.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-all"
+                                className="px-2.5 py-1 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-md text-xs font-semibold inline-flex items-center gap-1 transition-colors"
                                 title="Kirim Pengingat Tagihan via WhatsApp"
                               >
-                                <Send className="h-3 w-3" />
-                                <span>Kirim WA</span>
+                                <Send className="h-3 w-3 text-neutral-950" />
+                                <span>WA</span>
                               </a>
                             ) : null}
                             <Link
                               to="/payments"
-                              className="px-2.5 py-1.5 bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1 transition-all"
+                              className="px-2.5 py-1 bg-white hover:bg-[#FC4C13] text-neutral-950 hover:text-white rounded-md text-xs font-semibold transition-colors"
                               title="Catat Pembayaran Kasir"
                             >
                               Bayar
@@ -511,12 +458,12 @@ export const DashboardPage: React.FC = () => {
                   })
                 ) : (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-500 text-xs">
-                      <div className="flex flex-col items-center justify-center gap-1.5">
-                        <CheckCircle2 className="h-6 w-6 text-emerald-500" />
-                        <span className="font-semibold text-slate-700">Kondisi Keuangan Prima!</span>
-                        <span className="text-slate-400 text-[11px]">
-                          Tidak ada tagihan menunggak atau lewat jatuh tempo saat ini.
+                    <td colSpan={5} className="py-10 text-center text-neutral-600 dark:text-neutral-400 text-xs">
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                        <span className="font-medium text-neutral-950 dark:text-white">Tidak ada tagihan kritis</span>
+                        <span className="text-neutral-600 dark:text-neutral-400 text-[11px]">
+                          Semua tagihan aktif berada dalam batas tanggal jatuh tempo.
                         </span>
                       </div>
                     </td>
@@ -527,132 +474,136 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Kapasitas Jaringan FTTH & Alert ODP */}
-        <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4 flex flex-col justify-between">
+        {/* Kapasitas Jaringan FTTH */}
+        <div className="lg:col-span-4 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 sm:p-6 flex flex-col justify-between space-y-5">
           <div>
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-                <Network className="h-4 w-4 text-sky-600" />
-                <span>Kapasitas Jaringan FTTH</span>
+            <div className="flex items-center justify-between pb-4 border-b border-neutral-200 dark:border-neutral-800">
+              <h3 className="text-sm font-semibold text-neutral-950 dark:text-white">
+                Kapasitas Jaringan FTTH
               </h3>
-              <Link to="/network" className="text-xs text-sky-600 hover:underline font-semibold">
+              <Link to="/network" className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] transition-colors">
                 Kelola ODP →
               </Link>
             </div>
 
-            <div className="space-y-3 pt-3">
-              <div className="flex justify-between text-xs font-medium text-slate-600">
-                <span>Port Terpakai</span>
-                <span className="font-bold text-slate-800">
-                  {data?.usedPorts || 0} / {data?.totalPorts || 0} Port ({data?.portUtilizationPercentage || 0}%)
-                </span>
-              </div>
-              <div className="w-full bg-slate-100 rounded-full h-3 overflow-hidden">
-                <div
-                  className={`h-3 rounded-full transition-all ${
-                    (data?.portUtilizationPercentage || 0) >= 80 ? 'bg-amber-500' : 'bg-sky-500'
-                  }`}
-                  style={{ width: `${Math.min(100, data?.portUtilizationPercentage || 0)}%` }}
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 text-xs pt-1">
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70">
-                  <span className="text-slate-400 block text-[11px]">Total Titik ODP</span>
-                  <span className="font-bold text-slate-800 text-base">{data?.totalOdpCount || 0} ODP</span>
+            <div className="space-y-4 pt-4">
+              <div>
+                <div className="flex justify-between text-sm text-neutral-600 dark:text-neutral-400 mb-1.5">
+                  <span>Port Terpakai</span>
+                  <span className="font-semibold text-neutral-950 dark:text-white tabular-nums">
+                    {data?.usedPorts || 0} / {data?.totalPorts || 0} ({data?.portUtilizationPercentage || 0}%)
+                  </span>
                 </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-200/70">
-                  <span className="text-slate-400 block text-[11px]">Port Tersedia</span>
-                  <span className="font-bold text-emerald-600 text-base">{data?.availablePorts || 0} Port</span>
+                <div className="w-full bg-neutral-100 dark:bg-[#262626] rounded-full h-2 overflow-hidden">
+                  <div
+                    className={`h-2 rounded-full transition-all ${(data?.portUtilizationPercentage || 0) >= 80 ? 'bg-amber-500' : 'bg-[#FC4C13]'
+                      }`}
+                    style={{ width: `${Math.min(100, data?.portUtilizationPercentage || 0)}%` }}
+                  />
                 </div>
               </div>
 
-              {/* Alert ODP Penuh / Mendekati Penuh */}
-              <div className="pt-2">
-                <span className="text-[11px] font-bold text-slate-700 uppercase tracking-wider block mb-2">
-                  Status Kapasitas ODP:
+              <div className="grid grid-cols-2 border border-neutral-200 dark:border-neutral-800 rounded-lg divide-x divide-neutral-200 dark:divide-neutral-800">
+                <div className="p-3">
+                  <span className="text-neutral-600 dark:text-neutral-400 block text-sm">Total ODP</span>
+                  <span className="font-semibold text-neutral-950 dark:text-white text-base tabular-nums">
+                    {data?.totalOdpCount || 0}
+                  </span>
+                </div>
+                <div className="p-3">
+                  <span className="text-neutral-600 dark:text-neutral-400 block text-sm">Port Tersedia</span>
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400 text-base tabular-nums">
+                    {data?.availablePorts || 0}
+                  </span>
+                </div>
+              </div>
+
+              <div>
+                <span className="text-[11px] font-medium text-neutral-600 dark:text-neutral-400 uppercase tracking-wider block mb-2">
+                  Status Kapasitas ODP
                 </span>
                 {data?.odpAlerts && data.odpAlerts.length > 0 ? (
                   <div className="space-y-2">
                     {data.odpAlerts.slice(0, 2).map((odp: any) => (
                       <div
                         key={odp.id}
-                        className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-xs space-y-1"
+                        className="p-2.5 bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-lg text-xs space-y-0.5"
                       >
-                        <div className="flex justify-between items-center font-bold text-amber-900">
+                        <div className="flex justify-between items-center font-semibold text-amber-900 dark:text-amber-200">
                           <span>{odp.code}</span>
-                          <span className="text-[11px] bg-amber-200 text-amber-900 px-1.5 py-0.5 rounded">
-                            {odp.percentage}% Terisi
-                          </span>
+                          <span className="text-[11px] text-amber-600 dark:text-amber-400 tabular-nums">{odp.percentage}% terisi</span>
                         </div>
-                        <div className="text-[11px] text-amber-800">
-                          Tersisa {odp.availablePorts} port kosong dari {odp.totalPorts} total port.
+                        <div className="text-[11px] text-amber-800 dark:text-amber-300">
+                          Tersisa {odp.availablePorts} dari {odp.totalPorts} port.
                         </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="p-2.5 bg-emerald-50 border border-emerald-200/80 rounded-xl text-xs text-emerald-800 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 flex-shrink-0" />
-                    <span>Semua ODP dalam batas aman kapasitas (&lt;70% terisi).</span>
+                  <div className="p-2.5 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-xs text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+                    <span>Semua ODP dalam kapasitas aman (&lt;70%).</span>
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="pt-2">
-            <Link
-              to="/network"
-              className="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 transition-all cursor-pointer"
-            >
-              <span>Buka Manajemen Jaringan</span>
-            </Link>
-          </div>
+          <Link
+            to="/network"
+            className="w-full py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-lg text-xs font-semibold flex items-center justify-center transition-colors shadow-xs"
+          >
+            Buka Manajemen Jaringan
+          </Link>
         </div>
       </div>
 
-      {/* Row: Pembayaran Terbaru (Riwayat & Log Kasir) */}
-      <div className="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      {/* Row: Pembayaran Terbaru */}
+      <div className="bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">
+        <div className="px-4 sm:px-6 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between">
           <div>
-            <h3 className="font-bold text-slate-800 text-sm flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-emerald-600" />
-              <span>Pembayaran Terbaru (Audit Trail Transaksi Kasir)</span>
+            <h3 className="text-sm font-semibold text-neutral-950 dark:text-white">
+              Pembayaran Terbaru
             </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              5 transaksi penerimaan kasir terakhir yang telah terkonfirmasi.
+            <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5">
+              5 transaksi penerimaan kasir terakhir yang terkonfirmasi.
             </p>
           </div>
-          <Link to="/payments" className="text-xs text-sky-600 hover:underline font-semibold">
+          <Link to="/payments" className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] transition-colors">
             Semua Log Bayar →
           </Link>
         </div>
 
-        <div className="overflow-x-auto border border-slate-200 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100/80 text-slate-700 uppercase font-bold text-xs tracking-wider border-b border-slate-200">
+            <thead className="bg-neutral-50 dark:bg-[#242424] text-neutral-600 dark:text-neutral-400 font-medium text-xs border-b border-neutral-200 dark:border-neutral-800">
               <tr>
-                <th className="py-3 px-3.5">No Kuitansi</th>
-                <th className="py-3 px-3.5">Pelanggan</th>
-                <th className="py-3 px-3.5">Metode Bayar</th>
-                <th className="py-3 px-3.5 text-right">Nominal</th>
-                <th className="py-3 px-3.5">Status Transaksi</th>
+                <th className="py-3 px-4">No Kuitansi</th>
+                <th className="py-3 px-4">Pelanggan</th>
+                <th className="py-3 px-4">Metode Bayar</th>
+                <th className="py-3 px-4 text-right">Nominal</th>
+                <th className="py-3 px-4">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80">
+            <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {data?.recentPayments && data.recentPayments.length > 0 ? (
                 data.recentPayments.map((p: any) => (
-                  <tr key={p.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-3.5 font-mono font-semibold text-sky-700 text-sm">{p.receiptNumber}</td>
-                    <td className="py-3.5 px-3.5">
-                      <div className="font-semibold text-slate-900 text-sm">{p.customer.fullName}</div>
-                      <div className="text-xs text-slate-500 font-mono mt-0.5">{p.customer.customerNumber}</div>
+                  <tr key={p.id} className="hover:bg-neutral-50 dark:hover:bg-[#242424] transition-colors">
+                    <td className="py-3.5 px-4 font-mono text-neutral-950 dark:text-white text-xs">{p.receiptNumber}</td>
+                    <td className="py-3.5 px-4">
+                      <div className="font-medium text-neutral-950 dark:text-white text-sm">
+                        {p.customer?.fullName || p.customerNameSnap || 'Pelanggan Dihapus'}
+                      </div>
+                      <div className="text-xs text-neutral-600 dark:text-neutral-400 font-mono mt-0.5">
+                        {p.customer?.customerNumber || p.customerNumberSnap || '-'}
+                      </div>
                     </td>
-                    <td className="py-3.5 px-3.5 text-slate-700 text-sm">{p.methodName}</td>
-                    <td className="py-3.5 px-3.5 text-right font-bold text-slate-900 text-sm">{formatRupiah(p.amount)}</td>
-                    <td className="py-3.5 px-3.5">
-                      <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                    <td className="py-3.5 px-4 text-neutral-600 dark:text-neutral-400 text-sm">{p.methodName}</td>
+                    <td className="py-3.5 px-4 text-right font-semibold text-neutral-950 dark:text-white text-sm tabular-nums">
+                      {formatRupiah(p.amount)}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
                         {p.status}
                       </span>
                     </td>
@@ -660,7 +611,7 @@ export const DashboardPage: React.FC = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-slate-400 text-xs">
+                  <td colSpan={5} className="py-8 text-center text-neutral-600 dark:text-neutral-400 text-xs">
                     Belum ada catatan pembayaran transaksi.
                   </td>
                 </tr>
@@ -672,5 +623,3 @@ export const DashboardPage: React.FC = () => {
     </div>
   );
 };
-
-

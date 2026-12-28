@@ -4,7 +4,12 @@ import {
   cashierPaymentRecordSchema,
   voidPaymentSchema,
   verifyPaymentSchema,
-  PaymentStatus
+  paymentMethodCreateSchema,
+  paymentMethodUpdateSchema,
+  PaymentMethodType,
+  PaymentStatus,
+  UserRoleType,
+  StaffSubRole
 } from '@isp/shared';
 
 const service = new PaymentService();
@@ -22,7 +27,15 @@ export class PaymentController {
 
   async createPaymentMethod(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await service.createPaymentMethod(req.tenantId!, req.body);
+      const validated = paymentMethodCreateSchema.parse(req.body);
+      const result = await service.createPaymentMethod(req.tenantId!, {
+        ...validated,
+        provider: validated.provider ?? undefined,
+        accountNumber: validated.accountNumber ?? undefined,
+        accountHolder: validated.accountHolder ?? undefined,
+        qrImageUrl: validated.qrImageUrl ?? undefined,
+        instructions: validated.instructions ?? undefined
+      });
       return res.status(201).json({ success: true, data: result });
     } catch (error) {
       return next(error);
@@ -41,7 +54,8 @@ export class PaymentController {
 
   async updatePaymentMethod(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await service.updatePaymentMethod(req.tenantId!, req.params.id as string, req.body);
+      const validated = paymentMethodUpdateSchema.parse(req.body);
+      const result = await service.updatePaymentMethod(req.tenantId!, req.params.id as string, validated);
       return res.json({ success: true, message: 'Metode pembayaran berhasil diperbarui', data: result });
     } catch (error) {
       return next(error);
@@ -61,9 +75,24 @@ export class PaymentController {
     }
   }
 
+  async deletePaymentMethod(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.deletePaymentMethod(req.tenantId!, req.params.id as string);
+      return res.json({ success: true, message: 'Metode pembayaran berhasil dihapus', data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
   async getPaymentById(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await service.getPaymentById(req.tenantId!, req.params.id as string);
+      const isTechnician =
+        req.user?.role === UserRoleType.STAFF && req.user?.subRole === StaffSubRole.TECHNICIAN;
+      const result = await service.getPaymentById(
+        req.tenantId!,
+        req.params.id as string,
+        isTechnician ? req.user!.userId : undefined
+      );
       return res.json({ success: true, data: result });
     } catch (error) {
       return next(error);
@@ -73,10 +102,18 @@ export class PaymentController {
   async recordCashierPayment(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = cashierPaymentRecordSchema.parse(req.body);
-      const result = await service.recordCashierPayment(req.tenantId!, validated, req.user!.userId);
+      const isTechnician =
+        req.user?.role === UserRoleType.STAFF && req.user?.subRole === StaffSubRole.TECHNICIAN;
+      const result = await service.recordCashierPayment(req.tenantId!, validated, {
+        userId: req.user!.userId,
+        role: req.user!.role,
+        subRole: req.user!.subRole
+      });
       return res.status(201).json({
         success: true,
-        message: 'Pembayaran berhasil dicatat dan diverifikasi',
+        message: isTechnician
+          ? 'Titipan tunai berhasil dicatat dan menunggu verifikasi setoran oleh Owner/Kasir'
+          : 'Pembayaran berhasil dicatat dan diverifikasi',
         data: result
       });
     } catch (error) {
@@ -122,14 +159,22 @@ export class PaymentController {
 
   async getPaymentLogs(req: Request, res: Response, next: NextFunction) {
     try {
-      const { customerId, status, startDate, endDate, page, limit } = req.query;
+      const { customerId, status, methodType, regionId, confirmedByUserId, search, startDate, endDate, page, limit } =
+        req.query;
+      const isTechnician =
+        req.user?.role === UserRoleType.STAFF && req.user?.subRole === StaffSubRole.TECHNICIAN;
       const result = await service.getPaymentLogs(req.tenantId!, {
         customerId: customerId as string,
         status: status as PaymentStatus,
+        methodType: methodType ? (String(methodType).toUpperCase() as PaymentMethodType) : undefined,
+        regionId: regionId as string,
+        confirmedByUserId: confirmedByUserId as string,
+        search: search as string,
         startDate: startDate as string,
         endDate: endDate as string,
         page: page ? Number(page) : undefined,
-        limit: limit ? Number(limit) : undefined
+        limit: limit ? Number(limit) : undefined,
+        restrictToUserId: isTechnician ? req.user!.userId : undefined
       });
       return res.json({ success: true, ...result });
     } catch (error) {
