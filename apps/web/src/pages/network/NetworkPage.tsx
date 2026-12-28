@@ -1,22 +1,28 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import {
-  Network,
   Plus,
   MapPin,
   Server,
-  Wifi,
-  CheckCircle2,
-  AlertCircle,
   Pencil,
   Trash2,
-  Save
+  Save,
+  Map as MapIcon,
+  Copy,
+  Check,
+  ExternalLink
 } from 'lucide-react';
+import { CoordinatePicker } from '../../components/network/CoordinatePicker';
+import { NetworkMapView, MapSelection } from '../../components/network/NetworkMapView';
+import { buildOsmShareUrl, isValidCoord } from '../../components/network/mapUtils';
 
 export const NetworkPage: React.FC = () => {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<'odp' | 'odc' | 'regions'>('odp');
+  const [activeTab, setActiveTab] = useState<'map' | 'odp' | 'odc' | 'regions'>('map');
+  const [mapSelection, setMapSelection] = useState<MapSelection>(null);
+  const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
 
   // Add Modals state
   const [showAddRegion, setShowAddRegion] = useState(false);
@@ -25,18 +31,45 @@ export const NetworkPage: React.FC = () => {
 
   // Edit Modals state
   const [editingOdp, setEditingOdp] = useState<any | null>(null);
-  const [editOdpForm, setEditOdpForm] = useState({ odcId: '', code: '', name: '' });
+  const [editOdpForm, setEditOdpForm] = useState<{
+    odcId: string;
+    code: string;
+    name: string;
+    latitude: number | null;
+    longitude: number | null;
+  }>({ odcId: '', code: '', name: '', latitude: null, longitude: null });
 
   const [editingOdc, setEditingOdc] = useState<any | null>(null);
-  const [editOdcForm, setEditOdcForm] = useState({ regionId: '', code: '', name: '', description: '' });
+  const [editOdcForm, setEditOdcForm] = useState<{
+    regionId: string;
+    code: string;
+    name: string;
+    description: string;
+    latitude: number | null;
+    longitude: number | null;
+  }>({ regionId: '', code: '', name: '', description: '', latitude: null, longitude: null });
 
   const [editingRegion, setEditingRegion] = useState<any | null>(null);
   const [editRegionForm, setEditRegionForm] = useState({ code: '', name: '', description: '' });
 
   // Add Forms
   const [regionForm, setRegionForm] = useState({ code: '', name: '', description: '' });
-  const [odcForm, setOdcForm] = useState({ regionId: '', code: '', name: '', description: '' });
-  const [odpForm, setOdpForm] = useState({ odcId: '', code: '', name: '', totalPorts: 8 });
+  const [odcForm, setOdcForm] = useState<{
+    regionId: string;
+    code: string;
+    name: string;
+    description: string;
+    latitude: number | null;
+    longitude: number | null;
+  }>({ regionId: '', code: '', name: '', description: '', latitude: null, longitude: null });
+  const [odpForm, setOdpForm] = useState<{
+    odcId: string;
+    code: string;
+    name: string;
+    totalPorts: number;
+    latitude: number | null;
+    longitude: number | null;
+  }>({ odcId: '', code: '', name: '', totalPorts: 8, latitude: null, longitude: null });
   const [selectedRegionForOdp, setSelectedRegionForOdp] = useState<string>('');
 
   // Queries
@@ -55,11 +88,60 @@ export const NetworkPage: React.FC = () => {
     queryFn: async () => (await api.get('/network/odps')).data.data
   });
 
+  const { data: mapData, isLoading: loadingMap } = useQuery({
+    queryKey: ['network-map'],
+    queryFn: async () => (await api.get('/network/map')).data.data
+  });
+
+  const invalidateNetwork = () => {
+    queryClient.invalidateQueries({ queryKey: ['odps'] });
+    queryClient.invalidateQueries({ queryKey: ['odcs'] });
+    queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+    queryClient.invalidateQueries({ queryKey: ['network-map'] });
+  };
+
+  const plottedCount =
+    (mapData?.odcs?.filter((o: any) => isValidCoord(o.latitude, o.longitude)).length || 0) +
+    (mapData?.odps?.filter((o: any) => isValidCoord(o.latitude, o.longitude)).length || 0);
+
+  const handleCopyCardLink = async (id: string, lat: number, lng: number) => {
+    try {
+      await navigator.clipboard.writeText(buildOsmShareUrl(lat, lng));
+      setCopiedCardId(id);
+      setTimeout(() => setCopiedCardId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {
+      alert('Gagal menyalin link peta.');
+    }
+  };
+
+  const openEditOdc = (odc: any) => {
+    setEditingOdc(odc);
+    setEditOdcForm({
+      regionId: odc.regionId || odc.region?.id || '',
+      code: odc.code || '',
+      name: odc.name || '',
+      description: odc.description || '',
+      latitude: isValidCoord(odc.latitude, odc.longitude) ? odc.latitude : null,
+      longitude: isValidCoord(odc.latitude, odc.longitude) ? odc.longitude : null
+    });
+  };
+
+  const openEditOdp = (odp: any) => {
+    setEditingOdp(odp);
+    setEditOdpForm({
+      odcId: odp.odcId || odp.odc?.id || '',
+      code: odp.code || '',
+      name: odp.name || '',
+      latitude: isValidCoord(odp.latitude, odp.longitude) ? odp.latitude : null,
+      longitude: isValidCoord(odp.latitude, odp.longitude) ? odp.longitude : null
+    });
+  };
+
   // Create Mutations
   const createRegionMutation = useMutation({
     mutationFn: async (data: any) => api.post('/network/regions', data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+      invalidateNetwork();
       setShowAddRegion(false);
       setRegionForm({ code: '', name: '', description: '' });
     },
@@ -71,10 +153,9 @@ export const NetworkPage: React.FC = () => {
   const createOdcMutation = useMutation({
     mutationFn: async (data: any) => api.post('/network/odcs', data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['odcs'] });
-      queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+      invalidateNetwork();
       setShowAddOdc(false);
-      setOdcForm({ regionId: '', code: '', name: '', description: '' });
+      setOdcForm({ regionId: '', code: '', name: '', description: '', latitude: null, longitude: null });
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || err.message || 'Gagal menambah kabinet ODC');
@@ -84,10 +165,9 @@ export const NetworkPage: React.FC = () => {
   const createOdpMutation = useMutation({
     mutationFn: async (data: any) => api.post('/network/odps', data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['odps'] });
-      queryClient.invalidateQueries({ queryKey: ['odcs'] });
+      invalidateNetwork();
       setShowAddOdp(false);
-      setOdpForm({ odcId: '', code: '', name: '', totalPorts: 8 });
+      setOdpForm({ odcId: '', code: '', name: '', totalPorts: 8, latitude: null, longitude: null });
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || err.message || 'Gagal menambah titik ODP');
@@ -98,7 +178,7 @@ export const NetworkPage: React.FC = () => {
   const updateOdpMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => api.put(`/network/odps/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['odps'] });
+      invalidateNetwork();
       setEditingOdp(null);
     },
     onError: (err: any) => {
@@ -109,8 +189,7 @@ export const NetworkPage: React.FC = () => {
   const updateOdcMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => api.put(`/network/odcs/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['odcs'] });
-      queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+      invalidateNetwork();
       setEditingOdc(null);
     },
     onError: (err: any) => {
@@ -121,7 +200,7 @@ export const NetworkPage: React.FC = () => {
   const updateRegionMutation = useMutation({
     mutationFn: async ({ id, data }: { id: string; data: any }) => api.put(`/network/regions/${id}`, data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+      invalidateNetwork();
       setEditingRegion(null);
     },
     onError: (err: any) => {
@@ -133,8 +212,7 @@ export const NetworkPage: React.FC = () => {
   const deleteOdpMutation = useMutation({
     mutationFn: async (id: string) => api.delete(`/network/odps/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['odps'] });
-      queryClient.invalidateQueries({ queryKey: ['odcs'] });
+      invalidateNetwork();
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || err.message || 'Gagal menghapus titik ODP');
@@ -144,8 +222,7 @@ export const NetworkPage: React.FC = () => {
   const deleteOdcMutation = useMutation({
     mutationFn: async (id: string) => api.delete(`/network/odcs/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['odcs'] });
-      queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+      invalidateNetwork();
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || err.message || 'Gagal menghapus kabinet ODC');
@@ -155,7 +232,7 @@ export const NetworkPage: React.FC = () => {
   const deleteRegionMutation = useMutation({
     mutationFn: async (id: string) => api.delete(`/network/regions/${id}`),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['network-regions'] });
+      invalidateNetwork();
     },
     onError: (err: any) => {
       alert(err.response?.data?.message || err.message || 'Gagal menghapus wilayah layanan');
@@ -204,10 +281,21 @@ export const NetworkPage: React.FC = () => {
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-6 text-[13px] font-medium text-neutral-600 dark:text-neutral-400">
+      <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-6 text-[13px] font-medium text-neutral-600 dark:text-neutral-400 overflow-x-auto no-scrollbar">
+        <button
+          onClick={() => setActiveTab('map')}
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+            activeTab === 'map'
+              ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
+              : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
+          }`}
+        >
+          <MapIcon className="h-3.5 w-3.5" />
+          <span>Peta Jaringan ({plottedCount})</span>
+        </button>
         <button
           onClick={() => setActiveTab('odp')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
             activeTab === 'odp'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
@@ -217,7 +305,7 @@ export const NetworkPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('odc')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
             activeTab === 'odc'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
@@ -227,7 +315,7 @@ export const NetworkPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('regions')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors ${
+          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
             activeTab === 'regions'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
@@ -236,6 +324,20 @@ export const NetworkPage: React.FC = () => {
           <span>Wilayah Layanan ({regions?.length || 0})</span>
         </button>
       </div>
+
+      {/* Tab Content: Peta Jaringan (OpenStreetMap + Leaflet) */}
+      {activeTab === 'map' && (
+        <NetworkMapView
+          regions={mapData?.regions || regions || []}
+          odcs={mapData?.odcs || []}
+          odps={mapData?.odps || []}
+          selection={mapSelection}
+          onSelect={setMapSelection}
+          onEditOdc={openEditOdc}
+          onEditOdp={openEditOdp}
+          isLoading={loadingMap}
+        />
+      )}
 
       {/* Tab Content: ODP */}
       {activeTab === 'odp' && (
@@ -286,14 +388,7 @@ export const NetworkPage: React.FC = () => {
 
                       {/* Tombol Edit ODP */}
                       <button
-                        onClick={() => {
-                          setEditingOdp(odp);
-                          setEditOdpForm({
-                            odcId: odp.odcId || odp.odc?.id || '',
-                            code: odp.code || '',
-                            name: odp.name || ''
-                          });
-                        }}
+                        onClick={() => openEditOdp(odp)}
                         title="Edit Titik ODP"
                         className="p-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] hover:bg-neutral-100 dark:hover:bg-[#262626] rounded-lg transition-colors cursor-pointer"
                       >
@@ -354,6 +449,58 @@ export const NetworkPage: React.FC = () => {
                         </div>
                       ))}
                     </div>
+
+                    {/* Location & Share Bar */}
+                    <div className="pt-2 border-t border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-2 text-[11px]">
+                      {isValidCoord(odp.latitude, odp.longitude) ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMapSelection({ type: 'odp', id: odp.id });
+                              setActiveTab('map');
+                            }}
+                            className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer truncate"
+                          >
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            <span>Lihat di Peta</span>
+                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyCardLink(odp.id, odp.latitude, odp.longitude)}
+                              title="Salin Link Peta OpenStreetMap"
+                              className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] font-medium cursor-pointer"
+                            >
+                              {copiedCardId === odp.id ? (
+                                <Check className="h-3 w-3 text-emerald-500" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              <span>{copiedCardId === odp.id ? 'Disalin' : 'Salin'}</span>
+                            </button>
+                            <a
+                              href={buildOsmShareUrl(odp.latitude, odp.longitude)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Buka di OpenStreetMap"
+                              className="text-neutral-600 dark:text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400"
+                            >
+                              <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openEditOdp(odp)}
+                          className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 hover:underline font-medium cursor-pointer"
+                        >
+                          <MapPin className="h-3 w-3" />
+                          <span>Belum ada koordinat — Atur</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -399,15 +546,7 @@ export const NetworkPage: React.FC = () => {
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
                     <button
-                      onClick={() => {
-                        setEditingOdc(odc);
-                        setEditOdcForm({
-                          regionId: odc.regionId || odc.region?.id || '',
-                          code: odc.code || '',
-                          name: odc.name || '',
-                          description: odc.description || ''
-                        });
-                      }}
+                      onClick={() => openEditOdc(odc)}
                       title="Edit Kabinet ODC"
                       className="p-1.5 text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] hover:bg-neutral-100 dark:hover:bg-[#262626] rounded-lg transition-colors cursor-pointer"
                     >
@@ -433,8 +572,52 @@ export const NetworkPage: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pt-2.5 text-xs font-medium text-neutral-600 dark:text-neutral-400 flex items-center gap-1.5 border-t border-neutral-200 dark:border-neutral-800">
-                  <span>{odc._count?.odps || 0} Titik ODP terhubung</span>
+                <div className="pt-2.5 text-xs font-medium text-neutral-600 dark:text-neutral-400 flex items-center justify-between gap-2 border-t border-neutral-200 dark:border-neutral-800">
+                  <span className="truncate">{odc._count?.odps || 0} Titik ODP terhubung</span>
+                  {isValidCoord(odc.latitude, odc.longitude) ? (
+                    <div className="flex items-center gap-2 shrink-0 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMapSelection({ type: 'odc', id: odc.id });
+                          setActiveTab('map');
+                        }}
+                        className="inline-flex items-center gap-1 font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                      >
+                        <MapPin className="h-3 w-3" />
+                        <span>Peta</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyCardLink(odc.id, odc.latitude, odc.longitude)}
+                        title="Salin Link Peta OpenStreetMap"
+                        className="text-neutral-600 dark:text-neutral-400 hover:text-[#FC4C13] cursor-pointer"
+                      >
+                        {copiedCardId === odc.id ? (
+                          <Check className="h-3 w-3 text-emerald-500" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </button>
+                      <a
+                        href={buildOsmShareUrl(odc.latitude, odc.longitude)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Buka di OpenStreetMap"
+                        className="text-neutral-600 dark:text-neutral-400 hover:text-blue-600 dark:hover:text-blue-400"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => openEditOdc(odc)}
+                      className="text-[11px] text-amber-600 dark:text-amber-400 hover:underline font-medium shrink-0 cursor-pointer"
+                    >
+                      + Koordinat
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -518,15 +701,15 @@ export const NetworkPage: React.FC = () => {
       )}
 
       {/* MODAL EDIT ODP */}
-      {editingOdp && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      {editingOdp && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base flex items-center gap-2">
                 <Pencil className="h-4 w-4 text-[#FC4C13]" />
                 <span>Edit Titik ODP</span>
               </h3>
-              <button onClick={() => setEditingOdp(null)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold">✕</button>
+              <button onClick={() => setEditingOdp(null)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold cursor-pointer">✕</button>
             </div>
             <form
               onSubmit={(e) => {
@@ -553,26 +736,39 @@ export const NetworkPage: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODP</label>
-                <input
-                  type="text"
-                  required
-                  value={editOdpForm.code}
-                  onChange={(e) => setEditOdpForm({ ...editOdpForm, code: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODP</label>
+                  <input
+                    type="text"
+                    required
+                    value={editOdpForm.code}
+                    onChange={(e) => setEditOdpForm({ ...editOdpForm, code: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama / Lokasi Titik ODP</label>
+                  <input
+                    type="text"
+                    required
+                    value={editOdpForm.name}
+                    onChange={(e) => setEditOdpForm({ ...editOdpForm, name: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama / Lokasi Titik ODP</label>
-                <input
-                  type="text"
-                  required
-                  value={editOdpForm.name}
-                  onChange={(e) => setEditOdpForm({ ...editOdpForm, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
-                />
-              </div>
+
+              <CoordinatePicker
+                latitude={editOdpForm.latitude}
+                longitude={editOdpForm.longitude}
+                onChange={({ latitude, longitude }) =>
+                  setEditOdpForm((prev) => ({ ...prev, latitude, longitude }))
+                }
+                markerColor="orange"
+                label="Titik Koordinat ODP (OpenStreetMap)"
+              />
+
               <div className="pt-2 flex justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800">
                 <button
                   type="button"
@@ -584,7 +780,7 @@ export const NetworkPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateOdpMutation.isPending}
-                  className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
                   <span>{updateOdpMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -592,19 +788,20 @@ export const NetworkPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL EDIT ODC */}
-      {editingOdc && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      {editingOdc && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base flex items-center gap-2">
                 <Pencil className="h-4 w-4 text-[#FC4C13]" />
                 <span>Edit Kabinet ODC</span>
               </h3>
-              <button onClick={() => setEditingOdc(null)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold">✕</button>
+              <button onClick={() => setEditingOdc(null)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold cursor-pointer">✕</button>
             </div>
             <form
               onSubmit={(e) => {
@@ -629,25 +826,27 @@ export const NetworkPage: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODC</label>
-                <input
-                  type="text"
-                  required
-                  value={editOdcForm.code}
-                  onChange={(e) => setEditOdcForm({ ...editOdcForm, code: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama ODC</label>
-                <input
-                  type="text"
-                  required
-                  value={editOdcForm.name}
-                  onChange={(e) => setEditOdcForm({ ...editOdcForm, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODC</label>
+                  <input
+                    type="text"
+                    required
+                    value={editOdcForm.code}
+                    onChange={(e) => setEditOdcForm({ ...editOdcForm, code: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama ODC</label>
+                  <input
+                    type="text"
+                    required
+                    value={editOdcForm.name}
+                    onChange={(e) => setEditOdcForm({ ...editOdcForm, name: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Keterangan</label>
@@ -658,6 +857,17 @@ export const NetworkPage: React.FC = () => {
                   className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
                 />
               </div>
+
+              <CoordinatePicker
+                latitude={editOdcForm.latitude}
+                longitude={editOdcForm.longitude}
+                onChange={({ latitude, longitude }) =>
+                  setEditOdcForm((prev) => ({ ...prev, latitude, longitude }))
+                }
+                markerColor="blue"
+                label="Titik Koordinat ODC (OpenStreetMap)"
+              />
+
               <div className="pt-2 flex justify-end gap-2 border-t border-neutral-200 dark:border-neutral-800">
                 <button
                   type="button"
@@ -669,7 +879,7 @@ export const NetworkPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={updateOdcMutation.isPending}
-                  className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm"
+                  className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50"
                 >
                   <Save className="h-3.5 w-3.5" />
                   <span>{updateOdcMutation.isPending ? 'Menyimpan...' : 'Simpan Perubahan'}</span>
@@ -677,12 +887,13 @@ export const NetworkPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* MODAL EDIT WILAYAH */}
-      {editingRegion && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      {editingRegion && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base flex items-center gap-2">
@@ -749,16 +960,17 @@ export const NetworkPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Modal Add ODP */}
-      {showAddOdp && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      {showAddOdp && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base">Tambah Titik ODP Baru</h3>
-              <button onClick={() => setShowAddOdp(false)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold">✕</button>
+              <button onClick={() => setShowAddOdp(false)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold cursor-pointer">✕</button>
             </div>
             <form
               onSubmit={(e) => {
@@ -822,31 +1034,33 @@ export const NetworkPage: React.FC = () => {
                 {selectedRegionForOdp &&
                   odcs?.filter((o: any) => o.regionId === selectedRegionForOdp).length === 0 && (
                     <span className="text-[11px] text-amber-600 dark:text-amber-400 mt-1 block">
-                      ⚠️ Belum ada ODC yang terdaftar di wilayah ini.
+                      Belum ada ODC yang terdaftar di wilayah ini.
                     </span>
                   )}
               </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODP (Unik)</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="misal: ODP-DAGO-01/02"
-                  value={odpForm.code}
-                  onChange={(e) => setOdpForm({ ...odpForm, code: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
-                />
-              </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama / Lokasi Titik ODP</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="misal: ODP Tiang Depan Indomaret Dago"
-                  value={odpForm.name}
-                  onChange={(e) => setOdpForm({ ...odpForm, name: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODP (Unik)</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="misal: ODP-DAGO-01/02"
+                    value={odpForm.code}
+                    onChange={(e) => setOdpForm({ ...odpForm, code: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama / Lokasi Titik ODP</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="misal: ODP Tiang Depan Indomaret Dago"
+                    value={odpForm.name}
+                    onChange={(e) => setOdpForm({ ...odpForm, name: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
+                  />
+                </div>
               </div>
               <div>
                 <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Jumlah Port</label>
@@ -863,6 +1077,17 @@ export const NetworkPage: React.FC = () => {
                   Sistem akan membuat port 1 sampai {odpForm.totalPorts} secara otomatis.
                 </span>
               </div>
+
+              <CoordinatePicker
+                latitude={odpForm.latitude}
+                longitude={odpForm.longitude}
+                onChange={({ latitude, longitude }) =>
+                  setOdpForm((prev) => ({ ...prev, latitude, longitude }))
+                }
+                markerColor="orange"
+                label="Titik Koordinat ODP (OpenStreetMap)"
+              />
+
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
@@ -874,19 +1099,20 @@ export const NetworkPage: React.FC = () => {
                 <button
                   type="submit"
                   disabled={createOdpMutation.isPending}
-                  className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold"
+                  className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {createOdpMutation.isPending ? 'Menyimpan...' : 'Simpan ODP'}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Modal Add Region */}
-      {showAddRegion && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      {showAddRegion && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base">Tambah Wilayah Layanan</h3>
@@ -937,16 +1163,17 @@ export const NetworkPage: React.FC = () => {
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Modal Add ODC */}
-      {showAddOdc && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+      {showAddOdc && createPortal(
+        <div className="fixed inset-0 z-[100] bg-slate-900/50 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1D1D1D] rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3 border-neutral-200 dark:border-neutral-800">
               <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-base">Tambah Kabinet ODC</h3>
-              <button onClick={() => setShowAddOdc(false)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold">✕</button>
+              <button onClick={() => setShowAddOdc(false)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-950 dark:hover:text-white font-bold cursor-pointer">✕</button>
             </div>
             <form
               onSubmit={(e) => {
@@ -969,35 +1196,59 @@ export const NetworkPage: React.FC = () => {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODC</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="misal: ODC-DAGO-02"
-                  value={odcForm.code}
-                  onChange={(e) => setOdcForm({ ...odcForm, code: e.target.value })}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Kode ODC</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="misal: ODC-DAGO-02"
+                    value={odcForm.code}
+                    onChange={(e) => setOdcForm({ ...odcForm, code: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama ODC</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="misal: ODC Dago Atas"
+                    value={odcForm.name}
+                    onChange={(e) => setOdcForm({ ...odcForm, name: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
+                  />
+                </div>
               </div>
               <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Nama ODC</label>
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Keterangan (Opsional)</label>
                 <input
                   type="text"
-                  required
-                  placeholder="misal: ODC Dago Atas"
-                  value={odcForm.name}
-                  onChange={(e) => setOdcForm({ ...odcForm, name: e.target.value })}
+                  placeholder="misal: Depan Alfamart Simpang Dago"
+                  value={odcForm.description}
+                  onChange={(e) => setOdcForm({ ...odcForm, description: e.target.value })}
                   className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
                 />
               </div>
+
+              <CoordinatePicker
+                latitude={odcForm.latitude}
+                longitude={odcForm.longitude}
+                onChange={({ latitude, longitude }) =>
+                  setOdcForm((prev) => ({ ...prev, latitude, longitude }))
+                }
+                markerColor="blue"
+                label="Titik Koordinat ODC (OpenStreetMap)"
+              />
+
               <div className="pt-2 flex justify-end gap-2">
                 <button type="button" onClick={() => setShowAddOdc(false)} className="px-4 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 font-semibold rounded-xl transition-colors cursor-pointer">Batal</button>
-                <button type="submit" disabled={createOdcMutation.isPending} className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold disabled:opacity-50">{createOdcMutation.isPending ? 'Menyimpan...' : 'Simpan'}</button>
+                <button type="submit" disabled={createOdcMutation.isPending} className="px-4 py-2 bg-[#FC4C13] text-white rounded-xl font-semibold disabled:opacity-50 cursor-pointer">{createOdcMutation.isPending ? 'Menyimpan...' : 'Simpan'}</button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -40,6 +40,8 @@ router.put('/odps/:id', requireTenantAccess([StaffSubRole.TECHNICIAN]), (req, re
 );
 router.delete('/odps/:id', requireTenantAccess([]), (req, res, next) => controller.deleteOdp(req, res, next));
 router.get('/ports/available', (req, res, next) => controller.getAvailablePorts(req, res, next));
+router.get('/map', (req, res, next) => controller.getMapTopology(req, res, next));
+router.post('/resolve-map-link', (req, res, next) => controller.resolveMapLink(req, res, next));
 
 export const networkRoutes = router;
 

@@ -94,6 +94,20 @@ export class NetworkService {
   }
 
   async updateOdc(tenantId: string, id: string, input: Partial<z.infer<typeof odcSchema>>) {
+    if (input.latitude !== undefined && input.latitude !== null) {
+      const lat = Number(input.latitude);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        throw httpError('Latitude harus berupa angka antara -90 dan 90', 400);
+      }
+      input.latitude = lat;
+    }
+    if (input.longitude !== undefined && input.longitude !== null) {
+      const lng = Number(input.longitude);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        throw httpError('Longitude harus berupa angka antara -180 dan 180', 400);
+      }
+      input.longitude = lng;
+    }
     if (input.regionId) {
       const region = await prisma.region.findFirst({
         where: { id: input.regionId, tenantId },
@@ -218,6 +232,20 @@ export class NetworkService {
     id: string,
     input: { odcId?: string; code?: string; name?: string; latitude?: number | null; longitude?: number | null }
   ) {
+    if (input.latitude !== undefined && input.latitude !== null) {
+      const lat = Number(input.latitude);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        throw httpError('Latitude harus berupa angka antara -90 dan 90', 400);
+      }
+      input.latitude = lat;
+    }
+    if (input.longitude !== undefined && input.longitude !== null) {
+      const lng = Number(input.longitude);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        throw httpError('Longitude harus berupa angka antara -180 dan 180', 400);
+      }
+      input.longitude = lng;
+    }
     if (input.odcId) {
       const odc = await prisma.odc.findFirst({
         where: { id: input.odcId, tenantId },
@@ -291,6 +319,314 @@ export class NetworkService {
         { portNumber: 'asc' }
       ]
     });
+  }
+
+  // ---------------------------------------------------------
+  // MAP TOPOLOGY (ODC -> ODP -> Ports -> Customers)
+  // ---------------------------------------------------------
+  async getMapTopology(tenantId: string) {
+    const [regions, odcs, odps] = await Promise.all([
+      prisma.region.findMany({
+        where: { tenantId },
+        select: { id: true, code: true, name: true },
+        orderBy: { name: 'asc' }
+      }),
+      prisma.odc.findMany({
+        where: { tenantId },
+        include: {
+          region: { select: { id: true, code: true, name: true } },
+          _count: { select: { odps: true } }
+        },
+        orderBy: { code: 'asc' }
+      }),
+      prisma.odp.findMany({
+        where: { tenantId },
+        include: {
+          odc: {
+            select: {
+              id: true,
+              code: true,
+              name: true,
+              latitude: true,
+              longitude: true,
+              region: { select: { id: true, code: true, name: true } }
+            }
+          },
+          ports: {
+            orderBy: { portNumber: 'asc' },
+            select: {
+              id: true,
+              portNumber: true,
+              isUsed: true,
+              customerService: {
+                select: {
+                  id: true,
+                  status: true,
+                  pppoeUsername: true,
+                  package: {
+                    select: { id: true, name: true, speedMbps: true }
+                  },
+                  customer: {
+                    select: {
+                      id: true,
+                      customerNumber: true,
+                      fullName: true,
+                      phone: true,
+                      status: true,
+                      installationAddress: true
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        orderBy: { code: 'asc' }
+      })
+    ]);
+
+    const mappedOdps = odps.map((odp) => {
+      const ports = odp.ports.map((p) => ({
+        id: p.id,
+        portNumber: p.portNumber,
+        isUsed: p.isUsed,
+        pppoeUsername: p.customerService?.pppoeUsername || null,
+        serviceStatus: p.customerService?.status || null,
+        packageName: p.customerService?.package?.name || null,
+        speedMbps: p.customerService?.package?.speedMbps || null,
+        customer: p.customerService?.customer || null
+      }));
+      const usedPorts = ports.filter((p) => p.isUsed).length;
+      return {
+        id: odp.id,
+        odcId: odp.odcId,
+        code: odp.code,
+        name: odp.name,
+        latitude: odp.latitude,
+        longitude: odp.longitude,
+        totalPorts: odp.totalPorts,
+        usedPorts,
+        availablePorts: odp.totalPorts - usedPorts,
+        isFull: usedPorts >= odp.totalPorts,
+        odc: odp.odc,
+        ports
+      };
+    });
+
+    const odpsByOdc = new Map<string, typeof mappedOdps>();
+    for (const odp of mappedOdps) {
+      const list = odpsByOdc.get(odp.odcId) || [];
+      list.push(odp);
+      odpsByOdc.set(odp.odcId, list);
+    }
+
+    const mappedOdcs = odcs.map((odc) => {
+      const childOdps = odpsByOdc.get(odc.id) || [];
+      const totalPorts = childOdps.reduce((sum, o) => sum + o.totalPorts, 0);
+      const usedPorts = childOdps.reduce((sum, o) => sum + o.usedPorts, 0);
+      return {
+        id: odc.id,
+        regionId: odc.regionId,
+        code: odc.code,
+        name: odc.name,
+        description: odc.description,
+        latitude: odc.latitude,
+        longitude: odc.longitude,
+        region: odc.region,
+        odpCount: childOdps.length,
+        totalPorts,
+        usedPorts,
+        availablePorts: totalPorts - usedPorts
+      };
+    });
+
+    return {
+      regions,
+      odcs: mappedOdcs,
+      odps: mappedOdps
+    };
+  }
+
+  // ---------------------------------------------------------
+  // RESOLVE SHAREABLE MAP LINKS (incl. maps.app.goo.gl / goo.gl)
+  // ---------------------------------------------------------
+  private extractCoordsFromUrlOrText(
+    raw: string
+  ): { latitude: number; longitude: number; precision: 'pin' | 'viewport'; source: string } | null {
+    const text = raw.trim();
+    let decoded = text;
+    try {
+      decoded = decodeURIComponent(text);
+    } catch {
+      decoded = text;
+    }
+
+    const tryPair = (latRaw: string, lngRaw: string, precision: 'pin' | 'viewport', source: string) => {
+      const lat = Number(latRaw);
+      const lng = Number(lngRaw);
+      if (Number.isFinite(lat) && Number.isFinite(lng) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+        return { latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)), precision, source };
+      }
+      return null;
+    };
+
+    // 1. Google Maps exact pin (!8m2!3dLAT!4dLNG or !3dLAT!4dLNG)
+    const gmData =
+      text.match(/!8m2!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i) ||
+      text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/i);
+    if (gmData) {
+      const p = tryPair(gmData[1], gmData[2], 'pin', 'Pin Google Maps');
+      if (p) return p;
+    }
+
+    // 2. OpenStreetMap ?mlat=..&mlon=..
+    const mlat = text.match(/[?&]mlat=(-?\d+(?:\.\d+)?)/i);
+    const mlon = text.match(/[?&]mlon=(-?\d+(?:\.\d+)?)/i);
+    if (mlat && mlon) {
+      const p = tryPair(mlat[1], mlon[1], 'pin', 'Pin OpenStreetMap');
+      if (p) return p;
+    }
+
+    // 3. Google Maps path coordinates (/maps/search/LAT,+LNG or /maps/place/LAT,+LNG)
+    const pathPin = decoded.match(/\/maps\/(?:search|place)\/\+?(-?\d+(?:\.\d+)?)\s*[,]\s*[+\s]*(-?\d+(?:\.\d+)?)/i);
+    if (pathPin) {
+      const p = tryPair(pathPin[1], pathPin[2], 'pin', 'Pin Google Maps');
+      if (p) return p;
+    }
+
+    // 4. Google Maps ?q=lat,lng / ?ll=lat,lng / ?query=lat,lng / ?destination= / ?center= (incl. ,+ / %2C)
+    const qPair = decoded.match(
+      /[?&](?:q|ll|query|destination|center)=\+?(-?\d+(?:\.\d+)?)\s*[,]\s*[+\s]*(-?\d+(?:\.\d+)?)/i
+    );
+    if (qPair) {
+      const p = tryPair(qPair[1], qPair[2], 'pin', 'Pin Google Maps');
+      if (p) return p;
+    }
+
+    // 5. DMS coordinates (e.g. 7°03'04.4"S 107°45'18.5"E)
+    const dms = decoded.match(
+      /(\d{1,3})\s*°\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:\.\d+)?)\s*["″]?\s*([NS])[\s,+]+(\d{1,3})\s*°\s*(\d{1,2})\s*['′]\s*(\d{1,2}(?:\.\d+)?)\s*["″]?\s*([EW])/i
+    );
+    if (dms) {
+      let lat = Number(dms[1]) + Number(dms[2]) / 60 + Number(dms[3]) / 3600;
+      let lng = Number(dms[5]) + Number(dms[6]) / 60 + Number(dms[7]) / 3600;
+      if (dms[4].toUpperCase() === 'S') lat = -lat;
+      if (dms[8].toUpperCase() === 'W') lng = -lng;
+      const p = tryPair(String(lat), String(lng), 'pin', 'Koordinat DMS');
+      if (p) return p;
+    }
+
+    // 6. OpenStreetMap hash #map=zoom/lat/lng (viewport)
+    const osmHash = text.match(/#map=\d+\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/i);
+    if (osmHash) {
+      const p = tryPair(osmHash[1], osmHash[2], 'viewport', 'Pusat peta OSM');
+      if (p) return p;
+    }
+
+    // 7. Google Maps viewport (@lat,lng) — fallback only
+    const gmAt = text.match(/@(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
+    if (gmAt) {
+      const p = tryPair(gmAt[1], gmAt[2], 'viewport', 'Pusat layar Google Maps');
+      if (p) return p;
+    }
+
+    return null;
+  }
+
+  private isAllowedMapHost(hostname: string): boolean {
+    const h = hostname.toLowerCase();
+    return (
+      h === 'maps.app.goo.gl' ||
+      h === 'goo.gl' ||
+      h === 'google.com' ||
+      h === 'www.google.com' ||
+      h === 'maps.google.com' ||
+      h === 'google.co.id' ||
+      h === 'www.google.co.id' ||
+      h === 'maps.google.co.id' ||
+      h === 'openstreetmap.org' ||
+      h === 'www.openstreetmap.org' ||
+      h === 'osm.org'
+    );
+  }
+
+  async resolveMapLink(rawUrl: string) {
+    const trimmed = String(rawUrl || '').trim();
+    if (!trimmed) {
+      throw httpError('Link peta wajib diisi', 400);
+    }
+
+    // Try direct extraction first (no network call needed)
+    const direct = this.extractCoordsFromUrlOrText(trimmed);
+    if (direct) {
+      return { ...direct, resolvedUrl: trimmed };
+    }
+
+    let currentUrl: URL;
+    try {
+      currentUrl = new URL(trimmed);
+    } catch {
+      throw httpError('Format link peta tidak valid', 400);
+    }
+
+    if (currentUrl.protocol !== 'https:' && currentUrl.protocol !== 'http:') {
+      throw httpError('Protokol link tidak diizinkan', 400);
+    }
+    if (!this.isAllowedMapHost(currentUrl.hostname)) {
+      throw httpError('Domain link tidak didukung. Gunakan link Google Maps atau OpenStreetMap.', 400);
+    }
+
+    // Follow up to 5 redirects manually, verifying every hop host (SSRF-safe)
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      for (let hop = 0; hop < 5; hop++) {
+        const res = await fetch(currentUrl.toString(), {
+          method: 'GET',
+          redirect: 'manual',
+          signal: controller.signal,
+          headers: {
+            'User-Agent': 'NekoBill-MapResolver/1.0'
+          }
+        });
+
+        const location = res.headers.get('location');
+        if (location && res.status >= 300 && res.status < 400) {
+          const nextUrl = new URL(location, currentUrl);
+          if (nextUrl.protocol !== 'https:' && nextUrl.protocol !== 'http:') {
+            throw httpError('Redirect link peta tidak valid', 400);
+          }
+          if (!this.isAllowedMapHost(nextUrl.hostname)) {
+            throw httpError('Tujuan redirect link tidak diizinkan', 400);
+          }
+          const found = this.extractCoordsFromUrlOrText(nextUrl.toString());
+          if (found) {
+            return { ...found, resolvedUrl: nextUrl.toString() };
+          }
+          currentUrl = nextUrl;
+          continue;
+        }
+
+        // Check final response URL or meta/canonical URL inside small HTML snippet
+        const urlCoords = this.extractCoordsFromUrlOrText(res.url || currentUrl.toString());
+        if (urlCoords) {
+          return { ...urlCoords, resolvedUrl: res.url || currentUrl.toString() };
+        }
+        const html = (await res.text()).slice(0, 20000);
+        const metaCoords = this.extractCoordsFromUrlOrText(html);
+        if (metaCoords) {
+          return { ...metaCoords, resolvedUrl: currentUrl.toString() };
+        }
+        break;
+      }
+    } catch (err: any) {
+      if (err?.statusCode) throw err;
+      throw httpError('Gagal membaca link pendek peta. Silakan salin link lengkap dari browser.', 400);
+    } finally {
+      clearTimeout(timer);
+    }
+
+    throw httpError('Koordinat tidak ditemukan di dalam link tersebut. Gunakan link Google Maps/OpenStreetMap yang berisi titik lokasi.', 400);
   }
 }
 

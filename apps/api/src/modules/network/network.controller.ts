@@ -129,4 +129,22 @@ export class NetworkController {
       return next(error);
     }
   }
+
+  async getMapTopology(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.getMapTopology(req.tenantId!);
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  async resolveMapLink(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await service.resolveMapLink(String(req.body?.url || ''));
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
 }

@@ -45,8 +45,8 @@ export const odcSchema = z.object({
   regionId: z.string().uuid('Wilayah harus dipilih'),
   code: z.string().min(2, 'Kode ODC minimal 2 karakter'),
   name: z.string().min(2, 'Nama ODC minimal 2 karakter'),
-  latitude: z.number().optional().nullable(),
-  longitude: z.number().optional().nullable(),
+  latitude: z.number().min(-90, 'Latitude harus antara -90 dan 90').max(90, 'Latitude harus antara -90 dan 90').optional().nullable(),
+  longitude: z.number().min(-180, 'Longitude harus antara -180 dan 180').max(180, 'Longitude harus antara -180 dan 180').optional().nullable(),
   description: z.string().optional().nullable()
 });
 
@@ -55,8 +55,8 @@ export const odpSchema = z.object({
   code: z.string().min(2, 'Kode ODP minimal 2 karakter'),
   name: z.string().min(2, 'Nama ODP minimal 2 karakter'),
   totalPorts: z.number().int().min(4).max(64).default(8),
-  latitude: z.number().optional().nullable(),
-  longitude: z.number().optional().nullable()
+  latitude: z.number().min(-90, 'Latitude harus antara -90 dan 90').max(90, 'Latitude harus antara -90 dan 90').optional().nullable(),
+  longitude: z.number().min(-180, 'Longitude harus antara -180 dan 180').max(180, 'Longitude harus antara -180 dan 180').optional().nullable()
 });
 
 const safeHttpOrUploadUrl = z
