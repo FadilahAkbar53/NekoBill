@@ -37,6 +37,11 @@ router.post('/notifications/read-all', (req, res, next) => controller.markAllNot
 router.post('/notifications/read', (req, res, next) => controller.markNotificationRead(req, res, next));
 router.post('/notifications/:id/read', (req, res, next) => controller.markNotificationRead(req, res, next));
 
+// Tenant Activity / Audit Logs: strictly OWNER only
+router.get('/audit-logs', requireTenantAccess([]), (req, res, next) =>
+  controller.getAuditLogs(req, res, next)
+);
+
 // Tenant to Customer Broadcasts: OWNER & BILLING_ADMIN only
 router.get('/broadcasts/customers', requireTenantAccess([StaffSubRole.BILLING_ADMIN]), (req, res, next) =>
   controller.getCustomerBroadcasts(req, res, next)

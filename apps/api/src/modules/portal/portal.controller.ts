@@ -12,6 +12,7 @@ import {
 import { SuperAdminService } from '../superadmin/superadmin.service.js';
 import { NotificationService } from '../notification/notification.service.js';
 import { PackageService } from '../package/package.service.js';
+import { recordAuditLog } from '../audit/audit.service.js';
 
 const superAdminService = new SuperAdminService();
 const notificationService = new NotificationService();
@@ -497,6 +498,26 @@ export class PortalController {
         });
 
         return p;
+      });
+
+      void recordAuditLog({
+        tenantId,
+        userId: null,
+        action: AuditAction.CREATE,
+        entity: 'PAYMENT',
+        entityId: payment.id,
+        details: {
+          role: 'CUSTOMER',
+          actorType: 'CUSTOMER',
+          customerNumber: payment.customerNumberSnap,
+          customerName: payment.customerNameSnap,
+          receiptNumber: payment.receiptNumber,
+          amount: payment.amount,
+          methodName: payment.methodName,
+          summary: `Pelanggan melaporkan pembayaran ${payment.receiptNumber} sebesar Rp ${payment.amount.toLocaleString('id-ID')}`
+        },
+        ipAddress: req.ip || null,
+        userAgent: req.headers['user-agent'] || null
       });
 
       return res.status(201).json({

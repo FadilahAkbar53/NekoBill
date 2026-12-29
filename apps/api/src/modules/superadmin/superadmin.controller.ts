@@ -103,16 +103,25 @@ export class SuperAdminController {
 
   async getAuditLogs(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await service.getAuditLogs({
+      const result = await service.getAuditLogs({
         limit: req.query.limit ? Number(req.query.limit) : 100,
+        page: req.query.page ? Number(req.query.page) : 1,
         tenantId: req.query.tenantId ? String(req.query.tenantId) : undefined,
+        category: req.query.category ? String(req.query.category) : undefined,
         action: req.query.action ? String(req.query.action) : undefined,
         role: req.query.role ? String(req.query.role) : undefined,
         startDate: req.query.startDate ? String(req.query.startDate) : undefined,
         endDate: req.query.endDate ? String(req.query.endDate) : undefined,
-        search: req.query.search ? String(req.query.search) : undefined
+        search: req.query.search ? String(req.query.search) : undefined,
+        sortBy: req.query.sortBy ? String(req.query.sortBy) : 'createdAt',
+        sortOrder: req.query.sortOrder ? String(req.query.sortOrder) : 'desc'
       });
-      return res.json({ success: true, data });
+      return res.json({
+        success: true,
+        data: result.rows,
+        pagination: result.pagination,
+        retentionDays: result.retentionDays
+      });
     } catch (error) {
       return next(error);
     }

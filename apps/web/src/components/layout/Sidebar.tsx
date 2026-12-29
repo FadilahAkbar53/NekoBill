@@ -26,6 +26,7 @@ import {
   Server,
   Megaphone,
   LifeBuoy,
+  History,
   X
 } from 'lucide-react';
 
@@ -503,6 +504,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     )}
                   </NavLink>
                 )}
+
+                <NavLink to="/activity-logs" title="Riwayat Aktivitas" className={({ isActive }) => navItemClass(isActive)}>
+                  {({ isActive }) => (
+                    <>
+                      <History className={`h-4 w-4 flex-shrink-0 ${isActive ? 'text-[#FC4C13]' : 'text-neutral-400'}`} />
+                      {!compact && <span>Riwayat Aktivitas</span>}
+                    </>
+                  )}
+                </NavLink>
               </>
             )}
 

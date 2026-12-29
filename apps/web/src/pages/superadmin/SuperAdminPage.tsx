@@ -630,8 +630,11 @@ export const SuperAdminPage: React.FC = () => {
 
   // Audit Log Filter States
   const [auditTenantFilter, setAuditTenantFilter] = useState<string>('ALL');
+  const [auditCategoryFilter, setAuditCategoryFilter] = useState<string>('ALL');
   const [auditActionFilter, setAuditActionFilter] = useState<string>('ALL');
   const [auditRoleFilter, setAuditRoleFilter] = useState<string>('ALL');
+  const [auditSortBy, setAuditSortBy] = useState<'createdAt' | 'category' | 'action' | 'role'>('createdAt');
+  const [auditSortOrder, setAuditSortOrder] = useState<'asc' | 'desc'>('desc');
   const [auditStartDate, setAuditStartDate] = useState<string>('');
   const [auditEndDate, setAuditEndDate] = useState<string>('');
   const [auditSearch, setAuditSearch] = useState<string>('');
@@ -646,8 +649,11 @@ export const SuperAdminPage: React.FC = () => {
     queryKey: [
       'superadmin-audit-logs',
       auditTenantFilter,
+      auditCategoryFilter,
       auditActionFilter,
       auditRoleFilter,
+      auditSortBy,
+      auditSortOrder,
       auditStartDate,
       auditEndDate,
       auditSearch,
@@ -657,8 +663,11 @@ export const SuperAdminPage: React.FC = () => {
       const res = await api.get('/superadmin/audit-logs', {
         params: {
           tenantId: auditTenantFilter,
+          category: auditCategoryFilter,
           action: auditActionFilter,
           role: auditRoleFilter,
+          sortBy: auditSortBy,
+          sortOrder: auditSortOrder,
           startDate: auditStartDate || undefined,
           endDate: auditEndDate || undefined,
           search: auditSearch.trim() || undefined,
@@ -3389,8 +3398,11 @@ export const SuperAdminPage: React.FC = () => {
                 <span>Filter Audit Log</span>
               </div>
               {(auditTenantFilter !== 'ALL' ||
+                auditCategoryFilter !== 'ALL' ||
                 auditActionFilter !== 'ALL' ||
                 auditRoleFilter !== 'ALL' ||
+                auditSortBy !== 'createdAt' ||
+                auditSortOrder !== 'desc' ||
                 auditStartDate ||
                 auditEndDate ||
                 auditSearch) && (
@@ -3398,8 +3410,11 @@ export const SuperAdminPage: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setAuditTenantFilter('ALL');
+                    setAuditCategoryFilter('ALL');
                     setAuditActionFilter('ALL');
                     setAuditRoleFilter('ALL');
+                    setAuditSortBy('createdAt');
+                    setAuditSortOrder('desc');
                     setAuditStartDate('');
                     setAuditEndDate('');
                     setAuditSearch('');
@@ -3449,6 +3464,31 @@ export const SuperAdminPage: React.FC = () => {
                   <option value="BILLING_ADMIN">Kasir / Billing Admin</option>
                   <option value="TECHNICIAN">Teknisi</option>
                   <option value="CUSTOMER">Pelanggan Portal</option>
+                </select>
+              </div>
+
+              {/* Filter Kategori Aktivitas */}
+              <div>
+                <label className="block text-[10px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 mb-1">
+                  Kategori Aktivitas
+                </label>
+                <select
+                  value={auditCategoryFilter}
+                  onChange={(e) => setAuditCategoryFilter(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#141414] text-xs text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
+                >
+                  <option value="ALL">Semua Kategori</option>
+                  <option value="AUTH">Login &amp; Keamanan</option>
+                  <option value="CUSTOMER">Pelanggan</option>
+                  <option value="BILLING">Tagihan &amp; Siklus</option>
+                  <option value="PAYMENT">Kasir &amp; Pembayaran</option>
+                  <option value="NETWORK">Jaringan ODC/ODP</option>
+                  <option value="PACKAGE">Paket Layanan</option>
+                  <option value="TICKET">Tiket Bantuan</option>
+                  <option value="STAFF">Manajemen Staf</option>
+                  <option value="BROADCAST">Broadcast</option>
+                  <option value="TENANT">Profil &amp; SaaS</option>
+                  <option value="OTHER">Lainnya</option>
                 </select>
               </div>
 
@@ -3512,7 +3552,25 @@ export const SuperAdminPage: React.FC = () => {
                   className="w-full pl-9 pr-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#141414] text-xs text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
                 />
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap">Urutkan:</span>
+                <select
+                  value={auditSortBy}
+                  onChange={(e) => setAuditSortBy(e.target.value as 'createdAt' | 'category' | 'action' | 'role')}
+                  className="px-3 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#141414] text-xs text-neutral-900 dark:text-neutral-100 focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
+                >
+                  <option value="createdAt">Waktu</option>
+                  <option value="category">Kategori Aktivitas</option>
+                  <option value="action">Jenis Aksi</option>
+                  <option value="role">Role Eksekutor</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => setAuditSortOrder((o) => (o === 'asc' ? 'desc' : 'asc'))}
+                  className="px-2.5 py-2 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-[#141414] text-xs font-semibold text-neutral-900 dark:text-neutral-100 cursor-pointer hover:border-[#FC4C13]/60 whitespace-nowrap"
+                >
+                  {auditSortOrder === 'asc' ? (auditSortBy === 'createdAt' ? '↑ Terlama' : '↑ A–Z') : auditSortBy === 'createdAt' ? '↓ Terbaru' : '↓ Z–A'}
+                </button>
                 <span className="text-[11px] text-neutral-500 dark:text-neutral-400 whitespace-nowrap">Tampilkan:</span>
                 <select
                   value={auditLimit}
@@ -3524,6 +3582,10 @@ export const SuperAdminPage: React.FC = () => {
                   <option value={200}>200 baris</option>
                 </select>
               </div>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50/70 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 rounded-xl px-3 py-1.5">
+              <Clock className="h-3.5 w-3.5 shrink-0" />
+              <span>Retensi otomatis <strong>60 hari (2 bulan)</strong>: log yang lebih dari 60 hari otomatis dibersihkan oleh sistem setiap hari.</span>
             </div>
           </div>
 
@@ -3609,6 +3671,13 @@ export const SuperAdminPage: React.FC = () => {
                                   : log.action}
                               </span>
                             </span>
+                            {log.categoryLabel && (
+                              <div className="mt-1">
+                                <span className="inline-block px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-[#262626] text-neutral-700 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700 text-[10px] font-semibold">
+                                  {log.categoryLabel}
+                                </span>
+                              </div>
+                            )}
                           </td>
                           <td className="py-3 px-4 whitespace-nowrap font-semibold text-neutral-950 dark:text-neutral-100 align-top">
                             {log.tenant ? (
@@ -5837,7 +5906,7 @@ export const SuperAdminPage: React.FC = () => {
 
               {/* Template QRIS Dinamis Paket SaaS */}
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 space-y-2">
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
+                <label className="font-bold text-neutral-900 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
                   <QrCode className="h-3.5 w-3.5 text-[#FC4C13]" />
                   <span>Template QRIS Dinamis Paket (Opsional)</span>
                 </label>
@@ -6098,7 +6167,7 @@ export const SuperAdminPage: React.FC = () => {
 
               {/* Template QRIS Dinamis Paket SaaS */}
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 space-y-2">
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
+                <label className="font-bold text-neutral-900 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
                   <QrCode className="h-3.5 w-3.5 text-[#FC4C13]" />
                   <span>Template QRIS Dinamis Paket (Opsional)</span>
                 </label>
@@ -6601,7 +6670,7 @@ export const SuperAdminPage: React.FC = () => {
 
               {/* QR Image Upload + Optional URL (Wajib untuk QRIS Statis Backup) */}
               <div className="p-3 rounded-xl bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-800 space-y-2.5">
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
+                <label className="font-bold text-neutral-900 dark:text-neutral-200 uppercase tracking-wider flex items-center gap-1.5">
                   <QrCode className="h-3.5 w-3.5 text-[#FC4C13]" />
                   <span>
                     Upload Gambar QRIS Statis{' '}

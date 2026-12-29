@@ -2,10 +2,13 @@ import { Request, Response, NextFunction } from 'express';
 import { TenantService } from './tenant.service.js';
 import { SuperAdminService } from '../superadmin/superadmin.service.js';
 import { NotificationService } from '../notification/notification.service.js';
+import { AuditService, recordAuditLog } from '../audit/audit.service.js';
+import { AuditAction } from '@isp/shared';
 
 const service = new TenantService();
 const superAdminService = new SuperAdminService();
 const notificationService = new NotificationService();
+const auditService = new AuditService();
 
 export class TenantController {
   async getProfile(req: Request, res: Response, next: NextFunction) {
@@ -20,6 +23,19 @@ export class TenantController {
   async updateProfile(req: Request, res: Response, next: NextFunction) {
     try {
       const result = await service.updateProfile(req.tenantId!, req.body);
+      void recordAuditLog({
+        tenantId: req.tenantId!,
+        userId: req.user?.userId || null,
+        action: AuditAction.UPDATE,
+        entity: 'TENANT',
+        entityId: req.tenantId!,
+        details: {
+          summary: 'Memperbarui profil & pengaturan ISP',
+          updatedFields: Object.keys(req.body || {}).filter((k) => req.body[k] !== undefined)
+        },
+        ipAddress: req.ip || null,
+        userAgent: req.headers['user-agent'] || null
+      });
       return res.json({
         success: true,
         message: 'Profil ISP berhasil diperbarui',
@@ -173,6 +189,35 @@ export class TenantController {
         subRole: (req.user as any)?.subRole || null
       });
       return res.json(data);
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  // --- Tenant Activity / Audit Logs (OWNER only) ---
+
+  async getAuditLogs(req: Request, res: Response, next: NextFunction) {
+    try {
+      const result = await auditService.queryAuditLogs({
+        tenantId: req.tenantId!,
+        excludeSuperAdmin: true,
+        category: req.query.category ? String(req.query.category) : undefined,
+        action: req.query.action ? String(req.query.action) : undefined,
+        role: req.query.role ? String(req.query.role) : undefined,
+        startDate: req.query.startDate ? String(req.query.startDate) : undefined,
+        endDate: req.query.endDate ? String(req.query.endDate) : undefined,
+        search: req.query.search ? String(req.query.search) : undefined,
+        sortBy: req.query.sortBy ? String(req.query.sortBy) : 'createdAt',
+        sortOrder: req.query.sortOrder ? String(req.query.sortOrder) : 'desc',
+        page: req.query.page ? Number(req.query.page) : 1,
+        limit: req.query.limit ? Number(req.query.limit) : 50
+      });
+      return res.json({
+        success: true,
+        data: result.rows,
+        pagination: result.pagination,
+        retentionDays: result.retentionDays
+      });
     } catch (error) {
       return next(error);
     }

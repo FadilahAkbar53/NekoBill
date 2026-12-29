@@ -15,6 +15,10 @@ import {
   PlatformTicketCategory
 } from '@isp/shared';
 
+import { AuditService } from '../audit/audit.service.js';
+
+const auditService = new AuditService();
+
 export class SuperAdminService {
   private hasEnsuredPartnershipSchema = false;
   private hasEnsuredPlansTable = false;
@@ -1237,88 +1241,30 @@ export class SuperAdminService {
    */
   async getAuditLogs(filters?: {
     limit?: number;
+    page?: number;
     tenantId?: string;
+    category?: string;
     action?: string;
     role?: string;
     startDate?: string;
     endDate?: string;
     search?: string;
+    sortBy?: string;
+    sortOrder?: string;
   }) {
-    const limit = Math.min(Math.max(Number(filters?.limit || 100), 10), 300);
-    const andConditions: any[] = [];
-
-    if (filters?.tenantId && filters.tenantId !== 'ALL') {
-      if (filters.tenantId === 'GLOBAL') {
-        andConditions.push({ tenantId: null });
-      } else {
-        andConditions.push({ tenantId: filters.tenantId });
-      }
-    }
-
-    if (filters?.action && filters.action !== 'ALL') {
-      andConditions.push({ action: filters.action });
-    }
-
-    if (filters?.role && filters.role !== 'ALL') {
-      if (filters.role === 'CUSTOMER') {
-        andConditions.push({
-          OR: [
-            { entity: 'CUSTOMER_SESSION' },
-            { details: { contains: '"role":"CUSTOMER"' } }
-          ]
-        });
-      } else if (filters.role === 'BILLING_ADMIN' || filters.role === 'TECHNICIAN') {
-        andConditions.push({ user: { subRole: filters.role } });
-      } else if (filters.role === 'OWNER' || filters.role === 'SUPER_ADMIN') {
-        andConditions.push({ user: { role: filters.role } });
-      }
-    }
-
-    if (filters?.startDate) {
-      const start = new Date(`${filters.startDate}T00:00:00.000Z`);
-      if (!isNaN(start.getTime())) {
-        const wibStart = new Date(start.getTime() - 7 * 60 * 60 * 1000);
-        andConditions.push({ createdAt: { gte: wibStart } });
-      }
-    }
-
-    if (filters?.endDate) {
-      const end = new Date(`${filters.endDate}T23:59:59.999Z`);
-      if (!isNaN(end.getTime())) {
-        const wibEnd = new Date(end.getTime() - 7 * 60 * 60 * 1000);
-        andConditions.push({ createdAt: { lte: wibEnd } });
-      }
-    }
-
-    if (filters?.search && filters.search.trim()) {
-      const q = filters.search.trim();
-      andConditions.push({
-        OR: [
-          { details: { contains: q, mode: 'insensitive' } },
-          { entity: { contains: q, mode: 'insensitive' } },
-          { ipAddress: { contains: q, mode: 'insensitive' } },
-          { user: { fullName: { contains: q, mode: 'insensitive' } } },
-          { user: { email: { contains: q, mode: 'insensitive' } } },
-          { tenant: { name: { contains: q, mode: 'insensitive' } } },
-          { tenant: { code: { contains: q, mode: 'insensitive' } } }
-        ]
-      });
-    }
-
-    const where = andConditions.length > 0 ? { AND: andConditions } : {};
-
-    return prisma.auditLog.findMany({
-      where,
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      include: {
-        tenant: {
-          select: { id: true, name: true, code: true }
-        },
-        user: {
-          select: { id: true, fullName: true, email: true, role: true, subRole: true }
-        }
-      }
+    return auditService.queryAuditLogs({
+      tenantId: filters?.tenantId,
+      excludeSuperAdmin: false,
+      category: filters?.category,
+      action: filters?.action,
+      role: filters?.role,
+      startDate: filters?.startDate,
+      endDate: filters?.endDate,
+      search: filters?.search,
+      sortBy: filters?.sortBy,
+      sortOrder: filters?.sortOrder,
+      page: filters?.page || 1,
+      limit: filters?.limit || 100
     });
   }
 

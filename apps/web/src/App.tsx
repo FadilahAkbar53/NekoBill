@@ -67,6 +67,9 @@ const TicketListPage = lazy(() =>
 const PlatformTicketPage = lazy(() =>
   import('./pages/tickets/PlatformTicketPage').then((m) => ({ default: m.PlatformTicketPage }))
 );
+const ActivityLogsPage = lazy(() =>
+  import('./pages/audit/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage }))
+);
 
 const PageLoadingFallback: React.FC = () => (
   <div className="min-h-screen flex flex-col items-center justify-center bg-neutral-50 dark:bg-[#121212] text-neutral-600 dark:text-neutral-300 gap-3">
@@ -148,6 +151,7 @@ export const App: React.FC = () => {
               <Route path="settings/profile" element={<TenantRouteGuard ownerOnly><ProfileISPPage /></TenantRouteGuard>} />
               <Route path="settings/staff" element={<TenantRouteGuard ownerOnly><StaffManagementPage /></TenantRouteGuard>} />
               <Route path="settings/payment-methods" element={<TenantRouteGuard ownerOnly><PaymentMethodsPage /></TenantRouteGuard>} />
+              <Route path="activity-logs" element={<TenantRouteGuard ownerOnly><ActivityLogsPage /></TenantRouteGuard>} />
               <Route path="superadmin" element={<SuperAdminPage />} />
             </Route>
 
