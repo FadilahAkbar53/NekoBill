@@ -243,6 +243,64 @@ export class NotificationService {
           meta: { billingPeriod: run.entityId }
         });
       }
+
+      // 3b) New customer registrations submitted by TECHNICIAN (notify Owner & Kasir)
+      const techRegLogs = await prisma.auditLog.findMany({
+        where: {
+          tenantId,
+          action: 'CREATE',
+          entity: 'CUSTOMER',
+          createdAt: { gte: since14Days }
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 30
+      });
+
+      const techRegs = techRegLogs
+        .map((log) => {
+          let details: any = {};
+          try {
+            details = log.details ? JSON.parse(log.details) : {};
+          } catch {
+            details = {};
+          }
+          return { log, details };
+        })
+        .filter(({ details }) => details.createdBySubRole === 'TECHNICIAN');
+
+      if (techRegs.length > 0) {
+        const custIds = techRegs
+          .map(({ log }) => log.entityId)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0);
+        const custStatuses =
+          custIds.length > 0
+            ? await prisma.customer.findMany({
+                where: { tenantId, id: { in: custIds } },
+                select: { id: true, status: true }
+              })
+            : [];
+        const statusMap = new Map(custStatuses.map((c) => [c.id, c.status]));
+
+        for (const { log, details } of techRegs) {
+          const currentStatus = (log.entityId ? statusMap.get(log.entityId) : undefined) || details.initialStatus;
+          const stillWaiting = currentStatus === CustomerStatus.WAITING_CONFIRMATION;
+          const id = `TECH_CUST_REG:${log.id}`;
+          const techName = details.createdByName || 'Teknisi';
+          items.push({
+            id,
+            category: 'OPERATIONAL',
+            type: 'NEW_CUSTOMER_BY_TECH',
+            title: `Pendaftar Baru (Teknisi) — ${details.fullName || 'Pelanggan'}`,
+            message: `${details.customerNumber || '-'} · ${details.packageName || '-'} · Diinput oleh ${techName}.${stillWaiting ? ' Menunggu konfirmasi.' : ` Status: ${currentStatus}.`}`,
+            createdAt: log.createdAt.toISOString(),
+            isRead: readSet.has(id),
+            priority: stillWaiting ? 'HIGH' : 'NORMAL',
+            actionRequired: stillWaiting,
+            link: '/customers',
+            meta: { customerId: log.entityId, createdByName: techName }
+          });
+        }
+      }
     }
 
     // 4) SaaS Platform Billing Notifications (Owner only)

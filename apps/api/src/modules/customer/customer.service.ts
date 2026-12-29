@@ -7,7 +7,8 @@ import {
   CustomerStatus,
   AuditAction,
   DeviceOwnership,
-  UserRoleType
+  UserRoleType,
+  StaffSubRole
 } from '@isp/shared';
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
@@ -125,7 +126,12 @@ export class CustomerService {
   /**
    * Digital Customer Registration by ISP Staff
    */
-  async registerCustomer(tenantId: string, input: z.infer<typeof customerRegisterSchema>, creatorStaffId?: string) {
+  async registerCustomer(
+    tenantId: string,
+    input: z.infer<typeof customerRegisterSchema>,
+    creatorStaffId?: string,
+    creatorMeta?: { role?: UserRoleType; subRole?: StaffSubRole | null; fullName?: string }
+  ) {
     // 1. Validate tenant exists & load billing model before transaction
     const tenant = await prisma.tenant.findUnique({
       where: { id: tenantId },
@@ -218,7 +224,12 @@ export class CustomerService {
     const hasCustomPassword = Boolean(input.portalPassword && input.portalPassword.trim().length > 0);
 
     // 6. Execute atomic transaction
-    const initialStatus = input.initialStatus || CustomerStatus.SURVEY_PENDING;
+    const isTechnicianCreator =
+      creatorMeta?.role === UserRoleType.STAFF && creatorMeta?.subRole === StaffSubRole.TECHNICIAN;
+    // Enforce server-side: customers registered by TECHNICIAN MUST start as WAITING_CONFIRMATION
+    const initialStatus = isTechnicianCreator
+      ? CustomerStatus.WAITING_CONFIRMATION
+      : input.initialStatus || CustomerStatus.SURVEY_PENDING;
 
     return prisma.$transaction(async (tx) => {
       // Atomic quota check under transaction advisory lock (prevents race condition exceeding maxCustomers)
@@ -343,7 +354,11 @@ export class CustomerService {
           details: JSON.stringify({
             customerNumber,
             fullName: customer.fullName,
-            packageName: servicePkg.name
+            packageName: servicePkg.name,
+            initialStatus,
+            createdByRole: creatorMeta?.role || null,
+            createdBySubRole: creatorMeta?.subRole || null,
+            createdByName: creatorMeta?.fullName || null
           })
         }
       });

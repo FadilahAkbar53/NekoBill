@@ -10,11 +10,11 @@ const controller = new CustomerController();
 router.use(requireStaffAuth);
 router.use(enforceTenantContext);
 
-// Duplicate check & registration: OWNER & BILLING_ADMIN
-router.post('/check-duplicates', requireTenantAccess([StaffSubRole.BILLING_ADMIN]), (req, res, next) =>
+// Duplicate check & registration: OWNER, BILLING_ADMIN, and TECHNICIAN (forced WAITING_CONFIRMATION for TECHNICIAN)
+router.post('/check-duplicates', requireTenantAccess([StaffSubRole.BILLING_ADMIN, StaffSubRole.TECHNICIAN]), (req, res, next) =>
   controller.checkDuplicates(req, res, next)
 );
-router.post('/register', requireTenantAccess([StaffSubRole.BILLING_ADMIN]), (req, res, next) =>
+router.post('/register', requireTenantAccess([StaffSubRole.BILLING_ADMIN, StaffSubRole.TECHNICIAN]), (req, res, next) =>
   controller.registerCustomer(req, res, next)
 );
 

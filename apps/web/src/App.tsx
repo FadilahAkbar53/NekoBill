@@ -135,7 +135,7 @@ export const App: React.FC = () => {
             <Route path="/" element={<AppLayout />}>
               <Route index element={<RootIndexRoute />} />
               <Route path="customers" element={<TenantRouteGuard><CustomerListPage /></TenantRouteGuard>} />
-              <Route path="customers/new" element={<TenantRouteGuard allowedSubRoles={['BILLING_ADMIN']}><CustomerRegisterPage /></TenantRouteGuard>} />
+              <Route path="customers/new" element={<TenantRouteGuard allowedSubRoles={['BILLING_ADMIN', 'TECHNICIAN']}><CustomerRegisterPage /></TenantRouteGuard>} />
               <Route path="network" element={<TenantRouteGuard allowedSubRoles={['TECHNICIAN']}><NetworkPage /></TenantRouteGuard>} />
               <Route path="packages" element={<TenantRouteGuard allowedSubRoles={['BILLING_ADMIN']}><PackagesPage /></TenantRouteGuard>} />
               <Route path="billing" element={<TenantRouteGuard allowedSubRoles={['BILLING_ADMIN']}><BillingPage /></TenantRouteGuard>} />

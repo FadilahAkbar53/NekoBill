@@ -24,7 +24,11 @@ export class CustomerController {
   async registerCustomer(req: Request, res: Response, next: NextFunction) {
     try {
       const validated = customerRegisterSchema.parse(req.body);
-      const result = await service.registerCustomer(req.tenantId!, validated, req.user?.userId);
+      const result = await service.registerCustomer(req.tenantId!, validated, req.user?.userId, {
+        role: req.user?.role,
+        subRole: req.user?.subRole,
+        fullName: req.user?.fullName
+      });
       return res.status(201).json({
         success: true,
         message: 'Pelanggan berhasil didaftarkan',

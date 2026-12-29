@@ -647,162 +647,162 @@ export const CustomerListPage: React.FC = () => {
                     .filter(Boolean)
                     .join(', ');
                   return (
-                  <tr
-                    key={c.id}
-                    onClick={() => openDetailModal(c)}
-                    title="Klik baris untuk melihat detail pelanggan & tagihan"
-                    className="hover:bg-neutral-50 dark:hover:bg-[#242424]/70 transition-colors cursor-pointer"
-                  >
-                    <td className="py-3.5 px-4 font-mono font-medium text-neutral-950 dark:text-white text-xs whitespace-nowrap">
-                      {c.customerNumber}
-                    </td>
-                    <td className="py-3.5 px-4 min-w-[210px] max-w-[300px]">
-                      <div className="font-medium text-neutral-950 dark:text-white text-sm truncate" title={c.fullName}>
-                        {c.fullName}
-                      </div>
-                      <div className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400 text-xs mt-1">
-                        <span className="inline-flex items-center gap-1 font-mono whitespace-nowrap">
-                          <Phone className="h-3 w-3 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
-                          <span>{c.phone}</span>
-                        </span>
-                        {waDigits && (
-                          <a
-                            href={`https://wa.me/${waDigits}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            title={`Chat WhatsApp ke ${c.phone}`}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-semibold transition-colors whitespace-nowrap flex-shrink-0"
-                          >
-                            <MessageCircle className="h-2.5 w-2.5" />
-                            <span>WA</span>
-                          </a>
-                        )}
-                      </div>
-                      <div
-                        className="flex items-center gap-1 text-neutral-600 dark:text-neutral-400 text-[11px] mt-1 min-w-0 max-w-[260px]"
-                        title={fullAddressTooltip}
-                      >
-                        <MapPin className="h-3 w-3 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
-                        <span className="truncate">{shortLocation}</span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      {c.activeService ? (
-                        <div>
-                          <div className="font-medium text-neutral-950 dark:text-white text-sm">
-                            {c.activeService.packageName}
-                          </div>
-                          <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5 tabular-nums">
-                            {c.activeService.speedMbps} Mbps · Rp {c.activeService.monthlyFee.toLocaleString('id-ID')}/bln
-                          </div>
+                    <tr
+                      key={c.id}
+                      onClick={() => openDetailModal(c)}
+                      title="Klik baris untuk melihat detail pelanggan & tagihan"
+                      className="hover:bg-neutral-50 dark:hover:bg-[#242424]/70 transition-colors cursor-pointer"
+                    >
+                      <td className="py-3.5 px-4 font-mono font-medium text-neutral-950 dark:text-white text-xs whitespace-nowrap">
+                        {c.customerNumber}
+                      </td>
+                      <td className="py-3.5 px-4 min-w-[210px] max-w-[300px]">
+                        <div className="font-medium text-neutral-950 dark:text-white text-sm truncate" title={c.fullName}>
+                          {c.fullName}
                         </div>
-                      ) : (
-                        <span className="text-neutral-600 dark:text-neutral-400">-</span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="space-y-1">
-                        {c.activeService?.odpCode ? (
-                          <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-neutral-950 dark:text-white">
-                            <Wifi className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
-                            <span>
-                              {c.activeService.odpCode} (Port {c.activeService.portNumber})
-                            </span>
+                        <div className="flex items-center gap-2 text-neutral-600 dark:text-neutral-400 text-xs mt-1">
+                          <span className="inline-flex items-center gap-1 font-mono whitespace-nowrap">
+                            <Phone className="h-3 w-3 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
+                            <span>{c.phone}</span>
+                          </span>
+                          {waDigits && (
+                            <a
+                              href={`https://wa.me/${waDigits}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              onClick={(e) => e.stopPropagation()}
+                              title={`Chat WhatsApp ke ${c.phone}`}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-500/30 text-[10px] font-semibold transition-colors whitespace-nowrap flex-shrink-0"
+                            >
+                              <MessageCircle className="h-2.5 w-2.5" />
+                              <span>WA</span>
+                            </a>
+                          )}
+                        </div>
+                        <div
+                          className="flex items-center gap-1 text-neutral-600 dark:text-neutral-400 text-[11px] mt-1 min-w-0 max-w-[260px]"
+                          title={fullAddressTooltip}
+                        >
+                          <MapPin className="h-3 w-3 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
+                          <span className="truncate">{shortLocation}</span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {c.activeService ? (
+                          <div>
+                            <div className="font-medium text-neutral-950 dark:text-white text-sm">
+                              {c.activeService.packageName}
+                            </div>
+                            <div className="text-xs text-neutral-600 dark:text-neutral-400 mt-0.5 tabular-nums">
+                              {c.activeService.speedMbps} Mbps · Rp {c.activeService.monthlyFee.toLocaleString('id-ID')}/bln
+                            </div>
                           </div>
                         ) : (
-                          <span className="text-neutral-500 dark:text-neutral-400 italic text-xs block">
-                            Belum terhubung ODP
-                          </span>
+                          <span className="text-neutral-600 dark:text-neutral-400">-</span>
                         )}
-                        {c.activeService?.pppoeUsername && (
-                          <span
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-[#262626] text-neutral-700 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700 text-[10px] font-mono font-semibold"
-                            title={`PPPoE Secret: ${c.activeService.pppoeUsername}`}
-                          >
-                            <Lock className="h-2.5 w-2.5 text-[#FC4C13] flex-shrink-0" />
-                            <span>{c.activeService.pppoeUsername}</span>
-                          </span>
-                        )}
-                        {c.devices?.[0] && (
-                          <div
-                            className="text-[11px] text-neutral-600 dark:text-neutral-400 font-mono flex items-center gap-1.5"
-                            title={`SN: ${c.devices[0].serialNumber || '-'}`}
-                          >
-                            <Router className="h-3 w-3 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
-                            <span className="font-medium text-neutral-950 dark:text-white">
-                              {c.devices[0].brandModel}
-                            </span>
-                            {c.devices[0].serialNumber && (
-                              <span className="text-neutral-500 dark:text-neutral-400">
-                                · SN: {c.devices[0].serialNumber}
+                      </td>
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <div className="space-y-1">
+                          {c.activeService?.odpCode ? (
+                            <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-neutral-950 dark:text-white">
+                              <Wifi className="h-3.5 w-3.5 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
+                              <span>
+                                {c.activeService.odpCode} (Port {c.activeService.portNumber})
                               </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4">{getStatusBadge(c.status)}</td>
-                    <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
-                      <div className="flex items-center justify-end gap-1.5">
-                        {/* Tombol Konfirmasi Owner jika pelanggan Menunggu Konfirmasi */}
-                        {isOwner && c.status === CustomerStatus.WAITING_CONFIRMATION && (
+                            </div>
+                          ) : (
+                            <span className="text-neutral-500 dark:text-neutral-400 italic text-xs block">
+                              Belum terhubung ODP
+                            </span>
+                          )}
+                          {c.activeService?.pppoeUsername && (
+                            <span
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-[#262626] text-neutral-700 dark:text-neutral-300 border border-neutral-200 dark:border-neutral-700 text-[10px] font-mono font-semibold"
+                              title={`PPPoE Secret: ${c.activeService.pppoeUsername}`}
+                            >
+                              <Lock className="h-2.5 w-2.5 text-[#FC4C13] flex-shrink-0" />
+                              <span>{c.activeService.pppoeUsername}</span>
+                            </span>
+                          )}
+                          {c.devices?.[0] && (
+                            <div
+                              className="text-[11px] text-neutral-600 dark:text-neutral-400 font-mono flex items-center gap-1.5"
+                              title={`SN: ${c.devices[0].serialNumber || '-'}`}
+                            >
+                              <Router className="h-3 w-3 text-neutral-500 dark:text-neutral-400 flex-shrink-0" />
+                              <span className="font-medium text-neutral-950 dark:text-white">
+                                {c.devices[0].brandModel}
+                              </span>
+                              {c.devices[0].serialNumber && (
+                                <span className="text-neutral-500 dark:text-neutral-400">
+                                  · SN: {c.devices[0].serialNumber}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">{getStatusBadge(c.status)}</td>
+                      <td className="py-3.5 px-4 text-right" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {/* Tombol Konfirmasi Owner jika pelanggan Menunggu Konfirmasi */}
+                          {isOwner && c.status === CustomerStatus.WAITING_CONFIRMATION && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Konfirmasi dan aktifkan layanan untuk pelanggan "${c.fullName}" (${c.customerNumber})?\n\nStatus akan berubah menjadi AKTIF dan mulai masuk perhitungan tagihan bulanan.`
+                                  )
+                                ) {
+                                  updateStatusMutation.mutate({
+                                    id: c.id,
+                                    status: CustomerStatus.ACTIVE,
+                                    reason: 'Dikonfirmasi & Diaktifkan oleh Owner / Pimpinan'
+                                  });
+                                }
+                              }}
+                              disabled={updateStatusMutation.isPending}
+                              title="Konfirmasi & Aktifkan Layanan Sekarang"
+                              className="px-2.5 py-1.5 text-emerald-800 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-emerald-200 bg-emerald-100 dark:bg-emerald-500/15 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-800 dark:text-emerald-300" />
+                              <span>Konfirmasi Aktif</span>
+                            </button>
+                          )}
+
+                          {/* Tombol Detail Pelanggan */}
+                          <button
+                            type="button"
+                            onClick={() => openDetailModal(c)}
+                            title="Lihat Detail Pelanggan & Tagihan"
+                            className="px-3 py-1.5 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Detail</span>
+                          </button>
+
+                          {/* Tombol Hapus Pelanggan */}
                           <button
                             type="button"
                             onClick={() => {
                               if (
                                 window.confirm(
-                                  `Konfirmasi dan aktifkan layanan untuk pelanggan "${c.fullName}" (${c.customerNumber})?\n\nStatus akan berubah menjadi AKTIF dan mulai masuk perhitungan tagihan bulanan.`
+                                  `Apakah Anda yakin ingin MENGHAPUS pelanggan "${c.fullName}" (${c.customerNumber})? Port ODP yang terhubung akan dilepaskan secara otomatis. Tindakan ini tidak dapat dibatalkan.`
                                 )
                               ) {
-                                updateStatusMutation.mutate({
-                                  id: c.id,
-                                  status: CustomerStatus.ACTIVE,
-                                  reason: 'Dikonfirmasi & Diaktifkan oleh Owner / Pimpinan'
-                                });
+                                deleteCustomerMutation.mutate(c.id);
                               }
                             }}
-                            disabled={updateStatusMutation.isPending}
-                            title="Konfirmasi & Aktifkan Layanan Sekarang"
-                            className="px-2.5 py-1.5 text-emerald-800 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-emerald-200 bg-emerald-100 dark:bg-emerald-500/15 hover:bg-emerald-200 dark:hover:bg-emerald-500/30 border border-emerald-200 dark:border-emerald-500/30 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                            disabled={deleteCustomerMutation.isPending}
+                            title="Hapus Pelanggan"
+                            className="p-1.5 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 rounded-lg text-xs font-semibold flex items-center transition-colors cursor-pointer disabled:opacity-50"
                           >
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-800 dark:text-emerald-300" />
-                            <span>Konfirmasi Aktif</span>
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
-                        )}
-
-                        {/* Tombol Detail Pelanggan */}
-                        <button
-                          type="button"
-                          onClick={() => openDetailModal(c)}
-                          title="Lihat Detail Pelanggan & Tagihan"
-                          className="px-3 py-1.5 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                        >
-                          <Eye className="h-3.5 w-3.5" />
-                          <span>Detail</span>
-                        </button>
-
-                        {/* Tombol Hapus Pelanggan */}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Apakah Anda yakin ingin MENGHAPUS pelanggan "${c.fullName}" (${c.customerNumber})? Port ODP yang terhubung akan dilepaskan secara otomatis. Tindakan ini tidak dapat dibatalkan.`
-                              )
-                            ) {
-                              deleteCustomerMutation.mutate(c.id);
-                            }
-                          }}
-                          disabled={deleteCustomerMutation.isPending}
-                          title="Hapus Pelanggan"
-                          className="p-1.5 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-50 dark:hover:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 rounded-lg text-xs font-semibold flex items-center transition-colors cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                        </div>
+                      </td>
+                    </tr>
                   );
                 })
               ) : (
@@ -1149,7 +1149,7 @@ export const CustomerListPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div>
-                      <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1 flex items-center justify-between">
+                      <label className="flex-block font-bold text-neutral-900 dark:text-neutral-200 mb-1 flex items-center justify-between">
                         <span>3. Titik Kotak ODP</span>
                         <span className="text-[10px] text-neutral-600 dark:text-neutral-400">
                           ({filteredOdpsForEdit.length} ODP cocok)
@@ -1215,15 +1215,15 @@ export const CustomerListPage: React.FC = () => {
                                   isCurrentPort
                                     ? { fontWeight: 800, color: '#0284c7', backgroundColor: '#f0f9ff' }
                                     : isUsedByOther
-                                    ? { fontWeight: 400, color: '#94a3b8', backgroundColor: '#f8fafc' }
-                                    : { fontWeight: 800, color: '#047857', backgroundColor: '#ecfdf5' }
+                                      ? { fontWeight: 400, color: '#94a3b8', backgroundColor: '#f8fafc' }
+                                      : { fontWeight: 800, color: '#047857', backgroundColor: '#ecfdf5' }
                                 }
                               >
                                 {isCurrentPort
                                   ? `🔵 Port ${p.portNumber} — PORT SAAT INI (Terhubung)`
                                   : isUsedByOther
-                                  ? `🔒 Port ${p.portNumber} — TERPAKAI (Penuh)`
-                                  : `🟢 Port ${p.portNumber} — TERSEDIA (Siap Pakai)`}
+                                    ? `🔒 Port ${p.portNumber} — TERPAKAI (Penuh)`
+                                    : `🟢 Port ${p.portNumber} — TERSEDIA (Siap Pakai)`}
                               </option>
                             );
                           })}
@@ -1250,15 +1250,14 @@ export const CustomerListPage: React.FC = () => {
                                   type="button"
                                   disabled={isUsedByOther}
                                   onClick={() => setEditForm({ ...editForm, odpPortId: p.id })}
-                                  className={`py-2 px-1 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center border-2 ${
-                                    isUsedByOther
-                                      ? 'bg-neutral-100 dark:bg-[#262626] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 opacity-50 cursor-not-allowed line-through'
-                                      : isSelected
+                                  className={`py-2 px-1 rounded-xl text-xs font-bold transition-all flex flex-col items-center justify-center border-2 ${isUsedByOther
+                                    ? 'bg-neutral-100 dark:bg-[#262626] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400 opacity-50 cursor-not-allowed line-through'
+                                    : isSelected
                                       ? 'bg-sky-600 border-[#FC4C13]/60 text-white shadow-md ring-2 ring-sky-400/40 scale-105'
                                       : isCurrentPort
-                                      ? 'bg-neutral-100 dark:bg-[#262626] border-[#FC4C13]/60 text-sky-800 dark:text-sky-300 hover:bg-neutral-200 dark:hover:bg-[#333333] cursor-pointer'
-                                      : 'bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-400 dark:border-emerald-500/50 text-emerald-800 dark:text-emerald-300 font-extrabold hover:scale-105 cursor-pointer shadow-xs'
-                                  }`}
+                                        ? 'bg-neutral-100 dark:bg-[#262626] border-[#FC4C13]/60 text-sky-800 dark:text-sky-300 hover:bg-neutral-200 dark:hover:bg-[#333333] cursor-pointer'
+                                        : 'bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-500/15 border-emerald-400 dark:border-emerald-500/50 text-emerald-800 dark:text-emerald-300 font-extrabold hover:scale-105 cursor-pointer shadow-xs'
+                                    }`}
                                 >
                                   <span className="font-mono text-[11px]">Port {p.portNumber}</span>
                                   <span className="text-[8px] uppercase tracking-wider font-semibold">
@@ -1400,18 +1399,17 @@ export const CustomerListPage: React.FC = () => {
                       </div>
                       {(editForm.newPassword || editForm.confirmNewPassword) && (
                         <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            editForm.newPassword === editForm.confirmNewPassword &&
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${editForm.newPassword === editForm.confirmNewPassword &&
                             editForm.newPassword.length >= 6
-                              ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-                              : 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                          }`}
+                            ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                            : 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                            }`}
                         >
                           {editForm.newPassword.length < 6
                             ? 'Minimal 6 karakter'
                             : editForm.newPassword === editForm.confirmNewPassword
-                            ? '✓ Password baru cocok'
-                            : '✕ Password belum sama'}
+                              ? '✓ Password baru cocok'
+                              : '✕ Password belum sama'}
                         </span>
                       )}
                     </div>
@@ -1741,11 +1739,10 @@ export const CustomerListPage: React.FC = () => {
                   {/* Arrears Alert Banner */}
                   {!isLoadingDetail && customerDetailData && (
                     <div
-                      className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-                        totalArrears > 0
-                          ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-900 dark:text-rose-200'
-                          : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
-                      }`}
+                      className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${totalArrears > 0
+                        ? 'bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/30 text-rose-900 dark:text-rose-200'
+                        : 'bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
+                        }`}
                     >
                       <div className="flex items-center gap-2 font-semibold">
                         <Receipt className="h-4 w-4 shrink-0" />
@@ -2044,13 +2041,12 @@ export const CustomerListPage: React.FC = () => {
                                   Rp {Number(inv.totalAmount || 0).toLocaleString('id-ID')}
                                 </div>
                                 <span
-                                  className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    inv.status === 'PAID'
-                                      ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                      : inv.status === 'OVERDUE'
-                                        ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                                        : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                  }`}
+                                  className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${inv.status === 'PAID'
+                                    ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : inv.status === 'OVERDUE'
+                                      ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                      : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                    }`}
                                 >
                                   {inv.status}
                                 </span>
@@ -2095,10 +2091,10 @@ export const CustomerListPage: React.FC = () => {
                                 <div className="text-[11px] text-neutral-500 dark:text-neutral-400">
                                   {pay.paidAt
                                     ? new Date(pay.paidAt).toLocaleDateString('id-ID', {
-                                        day: 'numeric',
-                                        month: 'short',
-                                        year: 'numeric'
-                                      })
+                                      day: 'numeric',
+                                      month: 'short',
+                                      year: 'numeric'
+                                    })
                                     : '-'}
                                 </div>
                               </div>
@@ -2107,13 +2103,12 @@ export const CustomerListPage: React.FC = () => {
                                   Rp {Number(pay.amount || 0).toLocaleString('id-ID')}
                                 </div>
                                 <span
-                                  className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                    pay.status === 'CONFIRMED'
-                                      ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                      : pay.status === 'REJECTED'
-                                        ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                                        : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
-                                  }`}
+                                  className={`inline-block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${pay.status === 'CONFIRMED'
+                                    ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : pay.status === 'REJECTED'
+                                      ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                      : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                    }`}
                                 >
                                   {pay.status}
                                 </span>

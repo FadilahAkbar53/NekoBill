@@ -70,7 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const canVerifyPayments = !isPlatformAdmin && (isOwner || isBillingAdmin);
   const canSeeReports = isOwner;
   const canSeeCycles = isOwner;
-  const canRegisterCustomer = isOwner || isBillingAdmin;
+  const canRegisterCustomer = isOwner || isBillingAdmin || isTechnician;
 
   // Shares queryKey ['pending-payments'] with PaymentsPage so badge stays instantly in sync
   const { data: pendingPaymentCount = 0 } = useQuery({

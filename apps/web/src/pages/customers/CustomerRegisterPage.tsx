@@ -21,9 +21,12 @@ import {
   EyeOff
 } from 'lucide-react';
 import { ServiceType, CustomerStatus } from '@isp/shared';
+import { useAuth } from '../../contexts/AuthContext';
 
 export const CustomerRegisterPage: React.FC = () => {
   const navigate = useNavigate();
+  const { staffUser } = useAuth();
+  const isTechnician = staffUser?.role === 'STAFF' && staffUser?.subRole === 'TECHNICIAN';
 
   // Load active service packages
   const { data: packagesData } = useQuery({
@@ -191,6 +194,7 @@ export const CustomerRegisterPage: React.FC = () => {
 
     registerMutation.mutate({
       ...formData,
+      initialStatus: isTechnician ? CustomerStatus.WAITING_CONFIRMATION : formData.initialStatus,
       nik: formData.nik || undefined,
       email: formData.email || undefined,
       pppoeUsername: formData.pppoeUsername.trim() || undefined,
@@ -653,7 +657,25 @@ export const CustomerRegisterPage: React.FC = () => {
             </div>
 
             {/* Visual Selector Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {isTechnician ? (
+              <div className="p-4 rounded-xl border-2 border-amber-500 bg-amber-50 dark:bg-amber-500/10 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <span className="font-extrabold text-xs text-neutral-950 dark:text-white">
+                      Menunggu Konfirmasi (Default Teknisi)
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-bold px-2 py-0.5 bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 rounded-full">
+                    Terkunci
+                  </span>
+                </div>
+                <p className="text-[11px] text-neutral-700 dark:text-neutral-300 leading-relaxed">
+                  Pendaftaran yang diinput oleh Teknisi otomatis berstatus <strong>Menunggu Konfirmasi</strong>. Notifikasi akan langsung dikirim ke panel <strong>Owner &amp; Kasir</strong> untuk ditinjau sebelum layanan diaktifkan dan ditagihkan.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Option 1: Menunggu Konfirmasi Owner (DEFAULT SOP) */}
               <button
                 type="button"
@@ -723,6 +745,7 @@ export const CustomerRegisterPage: React.FC = () => {
                 </p>
               </button>
             </div>
+            )}
           </div>
         </div>
 

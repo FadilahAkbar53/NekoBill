@@ -20,7 +20,8 @@ import {
   Receipt,
   LifeBuoy,
   Building2,
-  ChevronRight
+  ChevronRight,
+  UserPlus
 } from 'lucide-react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -223,6 +224,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onToggleSidebar, isSidebarCollap
       case 'NEW_ISP_TENANT':
       case 'TENANT_QUOTA_WARNING':
         return <Building2 className="h-4 w-4 text-amber-600 dark:text-amber-400" />;
+      case 'NEW_CUSTOMER_BY_TECH':
+        return <UserPlus className="h-4 w-4 text-amber-600 dark:text-amber-400" />;
       case 'AUTO_BILLING_RUN':
         return <Sparkles className="h-4 w-4 text-[#FC4C13]" />;
       case 'PLATFORM_ANNOUNCEMENT': {
