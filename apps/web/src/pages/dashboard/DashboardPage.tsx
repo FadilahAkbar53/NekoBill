@@ -2,6 +2,8 @@ import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { Link } from 'react-router-dom';
+import { StaffSubRole } from '@isp/shared';
+import { useAuth } from '../../contexts/AuthContext';
 import {
   CreditCard,
   UserPlus,
@@ -11,6 +13,10 @@ import {
 } from 'lucide-react';
 
 export const DashboardPage: React.FC = () => {
+  const { staffUser } = useAuth();
+  const isTechnician =
+    staffUser?.role === 'STAFF' && staffUser?.subRole === StaffSubRole.TECHNICIAN;
+
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-summary'],
     queryFn: async () => {
@@ -119,6 +125,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* Asymmetric Focal Summary: Financial Ledger (Left 7 cols) vs Customer Pulse (Right 5 cols) */}
+      {!isTechnician && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Primary Financial Focus */}
         <div className="lg:col-span-7 bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-neutral-200 dark:divide-neutral-800">
@@ -192,6 +199,7 @@ export const DashboardPage: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Pipeline Status Pelanggan (Hairline Segmented Strip) */}
       <div className="bg-white dark:bg-[#1D1D1D] border border-neutral-200 dark:border-neutral-800 rounded-xl overflow-hidden">

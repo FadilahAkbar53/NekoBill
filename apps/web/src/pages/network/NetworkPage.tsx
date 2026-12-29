@@ -242,60 +242,60 @@ export const NetworkPage: React.FC = () => {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 pb-3.5 sm:pb-4 border-b border-neutral-200 dark:border-neutral-800">
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FC4C13]">
             Infrastruktur FTTH
           </p>
-          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-0.5">
+          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-0.5">
             Manajemen Jaringan (ODC & ODP)
           </h2>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">
             Hierarki distribusi serat optik: Wilayah Layanan → ODC → ODP → Port Pelanggan.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           <button
             onClick={() => setShowAddRegion(true)}
-            className="px-3.5 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            className="px-3 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
           >
-            <Plus className="h-3.5 w-3.5 text-neutral-950" />
+            <Plus className="h-3.5 w-3.5 text-neutral-950 shrink-0" />
             <span>Tambah Wilayah</span>
           </button>
           <button
             onClick={() => setShowAddOdc(true)}
-            className="px-3.5 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            className="px-3 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 text-xs font-semibold rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
           >
-            <Plus className="h-3.5 w-3.5 text-neutral-950" />
+            <Plus className="h-3.5 w-3.5 text-neutral-950 shrink-0" />
             <span>Tambah ODC</span>
           </button>
           <button
             onClick={() => setShowAddOdp(true)}
-            className="px-3.5 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="col-span-2 sm:col-span-1 px-3.5 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white text-xs font-medium rounded-lg flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="h-3.5 w-3.5" />
+            <Plus className="h-3.5 w-3.5 shrink-0" />
             <span>Tambah ODP Baru</span>
           </button>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-6 text-[13px] font-medium text-neutral-600 dark:text-neutral-400 overflow-x-auto no-scrollbar">
+      <div className="flex border-b border-neutral-200 dark:border-neutral-800 gap-4 sm:gap-6 text-xs sm:text-[13px] font-medium text-neutral-600 dark:text-neutral-400 overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab('map')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+          className={`pb-2.5 sm:pb-3 border-b-2 flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'map'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
           }`}
         >
-          <MapIcon className="h-3.5 w-3.5" />
+          <MapIcon className="h-3.5 w-3.5 shrink-0" />
           <span>Peta Jaringan ({plottedCount})</span>
         </button>
         <button
           onClick={() => setActiveTab('odp')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+          className={`pb-2.5 sm:pb-3 border-b-2 flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'odp'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
@@ -305,7 +305,7 @@ export const NetworkPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('odc')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+          className={`pb-2.5 sm:pb-3 border-b-2 flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'odc'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'
@@ -315,7 +315,7 @@ export const NetworkPage: React.FC = () => {
         </button>
         <button
           onClick={() => setActiveTab('regions')}
-          className={`pb-3 border-b-2 flex items-center gap-2 cursor-pointer transition-colors whitespace-nowrap ${
+          className={`pb-2.5 sm:pb-3 border-b-2 flex items-center gap-1.5 sm:gap-2 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
             activeTab === 'regions'
               ? 'border-[#FC4C13] text-neutral-950 dark:text-white font-semibold'
               : 'border-transparent hover:text-neutral-950 dark:hover:text-white'

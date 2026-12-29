@@ -477,65 +477,65 @@ export const CustomerListPage: React.FC = () => {
   return (
     <div className="space-y-4">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-neutral-200 dark:border-neutral-800">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 sm:gap-4 pb-3.5 sm:pb-4 border-b border-neutral-200 dark:border-neutral-800">
+        <div className="min-w-0">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-[#FC4C13]">
             Data Pelanggan
           </p>
-          <h2 className="text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-0.5">
+          <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-neutral-950 dark:text-white mt-0.5">
             Manajemen Pelanggan FTTH
           </h2>
-          <p className="text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">
+          <p className="text-xs sm:text-sm text-neutral-600 dark:text-neutral-400 mt-0.5">
             Daftar seluruh pelanggan, penetapan ODP port distribusi, dan persetujuan aktivasi layanan.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={handleExportCsv}
             disabled={isExportingCsv || isLoading}
-            className="inline-flex items-center gap-2 px-3.5 py-2 bg-white dark:bg-[#1D1D1D] hover:bg-neutral-50 dark:hover:bg-[#262626] text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#1D1D1D] hover:bg-neutral-50 dark:hover:bg-[#262626] text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
-            <Download className="h-4 w-4" />
+            <Download className="h-3.5 w-3.5 shrink-0" />
             <span>{isExportingCsv ? 'Mengekspor...' : 'Ekspor CSV'}</span>
           </button>
           <Link
             to="/customers/new"
-            className="inline-flex items-center gap-2 px-4 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-lg text-xs font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 bg-[#FC4C13] hover:bg-[#e0400d] text-white rounded-lg text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
           >
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-3.5 w-3.5 shrink-0" />
             <span>Tambah Pelanggan</span>
           </Link>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="bg-white dark:bg-[#1D1D1D] p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col xl:flex-row xl:items-center gap-2.5">
-        <div className="flex-1 relative min-w-[200px]">
-          <Search className="h-4 w-4 absolute left-3.5 top-2.5 text-neutral-600 dark:text-neutral-400" />
+      <div className="bg-white dark:bg-[#1D1D1D] p-3 sm:p-3.5 rounded-xl border border-neutral-200 dark:border-neutral-800 flex flex-col xl:flex-row xl:items-center gap-2">
+        <div className="flex-1 relative min-w-0">
+          <Search className="h-4 w-4 absolute left-3 top-2.5 text-neutral-600 dark:text-neutral-400" />
           <input
             type="text"
-            placeholder="Cari nama, ID pelanggan, username PPPoE, nomor WhatsApp, atau alamat..."
+            placeholder="Cari nama, ID, PPPoE, WA, atau alamat..."
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value);
               setPage(1);
             }}
-            className="w-full h-9 pl-9 pr-4 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
+            className="w-full h-9 pl-9 pr-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
           />
         </div>
 
-        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap xl:flex-nowrap items-center gap-2 w-full xl:w-auto">
           <select
             value={selectedStatus}
             onChange={(e) => {
               setSelectedStatus(e.target.value);
               setPage(1);
             }}
-            className="h-9 px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] max-w-[190px]"
+            className="w-full min-w-0 sm:w-auto xl:max-w-[175px] h-9 px-2.5 sm:px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] truncate"
           >
             <option value="">Semua Status</option>
-            <option value={CustomerStatus.WAITING_CONFIRMATION}>Menunggu Konfirmasi Owner</option>
+            <option value={CustomerStatus.WAITING_CONFIRMATION}>Menunggu Konfirmasi</option>
             <option value={CustomerStatus.ACTIVE}>Aktif</option>
             <option value={CustomerStatus.ISOLATED}>Terisolir</option>
             <option value={CustomerStatus.SURVEY_PENDING}>Menunggu Survei</option>
@@ -549,7 +549,7 @@ export const CustomerListPage: React.FC = () => {
               setSelectedPackageId(e.target.value);
               setPage(1);
             }}
-            className="h-9 px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] max-w-[175px]"
+            className="w-full min-w-0 sm:w-auto xl:max-w-[165px] h-9 px-2.5 sm:px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] truncate"
           >
             <option value="">Semua Paket</option>
             {(packages || []).map((pkg: any) => (
@@ -566,7 +566,7 @@ export const CustomerListPage: React.FC = () => {
               setSelectedOdpId('');
               setPage(1);
             }}
-            className="h-9 px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] max-w-[155px]"
+            className="w-full min-w-0 sm:w-auto xl:max-w-[155px] h-9 px-2.5 sm:px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] truncate"
           >
             <option value="">Semua Wilayah</option>
             {(regionsData || []).map((reg: any) => (
@@ -582,7 +582,7 @@ export const CustomerListPage: React.FC = () => {
               setSelectedOdpId(e.target.value);
               setPage(1);
             }}
-            className="h-9 px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] max-w-[165px]"
+            className="w-full min-w-0 sm:w-auto xl:max-w-[160px] h-9 px-2.5 sm:px-3 bg-neutral-50 dark:bg-[#242424] border border-neutral-200 dark:border-neutral-800 rounded-lg text-xs font-medium text-neutral-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13] truncate"
           >
             <option value="">Semua ODP</option>
             <option value="UNASSIGNED">Belum Terhubung ODP</option>
@@ -598,7 +598,7 @@ export const CustomerListPage: React.FC = () => {
               type="button"
               onClick={resetFilters}
               title="Reset Semua Filter"
-              className="h-9 shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 bg-neutral-100 dark:bg-[#262626] hover:bg-neutral-200 dark:hover:bg-[#303030] text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+              className="col-span-2 sm:col-span-1 h-9 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 px-3 bg-neutral-100 dark:bg-[#262626] hover:bg-neutral-200 dark:hover:bg-[#303030] text-neutral-800 dark:text-neutral-200 border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-semibold transition-colors cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reset</span>

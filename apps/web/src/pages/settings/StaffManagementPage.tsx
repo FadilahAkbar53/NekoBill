@@ -102,6 +102,14 @@ export const StaffManagementPage: React.FC = () => {
     }
   });
 
+  const getWhatsAppUrl = (phone: string) => {
+    let cleaned = phone.replace(/\D/g, '');
+    if (cleaned.startsWith('0')) {
+      cleaned = '62' + cleaned.slice(1);
+    }
+    return cleaned ? `https://wa.me/${cleaned}` : '';
+  };
+
   const resetCreateForm = () => {
     setCreateName('');
     setCreateEmail('');
@@ -292,12 +300,26 @@ export const StaffManagementPage: React.FC = () => {
                     <td className="py-3.5 px-4">{getSubRoleBadge(st.subRole)}</td>
 
                     <td className="py-3.5 px-4 font-mono text-neutral-950 dark:text-white text-xs">
-                      {st.phone ? (
-                        <div className="flex items-center gap-1.5">
-                          <Phone className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
-                          <span>{st.phone}</span>
-                        </div>
-                      ) : (
+                      {st.phone ? (() => {
+                        const waUrl = getWhatsAppUrl(st.phone);
+                        return waUrl ? (
+                          <a
+                            href={waUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={`Chat WhatsApp ke ${st.fullName} (${st.phone})`}
+                            className="inline-flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 hover:underline transition-colors"
+                          >
+                            <Phone className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                            <span>{st.phone}</span>
+                          </a>
+                        ) : (
+                          <div className="flex items-center gap-1.5">
+                            <Phone className="h-3.5 w-3.5 text-neutral-600 dark:text-neutral-400" />
+                            <span>{st.phone}</span>
+                          </div>
+                        );
+                      })() : (
                         <span className="text-neutral-600 dark:text-neutral-400 italic">-</span>
                       )}
                     </td>

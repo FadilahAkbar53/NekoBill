@@ -415,126 +415,129 @@ export const NetworkMapView: React.FC<NetworkMapViewProps> = ({
   return (
     <div className="space-y-3">
       {/* Toolbar Controls */}
-      <div className="bg-white dark:bg-[#1D1D1D] rounded-xl p-3.5 border border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+      <div className="bg-white dark:bg-[#1D1D1D] rounded-xl p-3 sm:p-3.5 border border-neutral-200 dark:border-neutral-800 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 overflow-hidden">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:flex-1 min-w-0">
           {/* Search */}
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
+          <div className="relative w-full sm:flex-1 sm:min-w-[180px] sm:max-w-xs min-w-0">
             <Search className="h-3.5 w-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari kode / nama ODC atau ODP..."
-              className="w-full pl-8 pr-3 py-1.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs text-neutral-900 dark:text-white"
+              className="w-full h-8 pl-8 pr-3 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs text-neutral-900 dark:text-white"
             />
           </div>
 
-          {/* Region Filter */}
-          <select
-            value={regionFilter}
-            onChange={(e) => setRegionFilter(e.target.value)}
-            className="px-2.5 py-1.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-medium text-neutral-900 dark:text-white"
-          >
-            <option value="ALL">Semua Wilayah</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
+          {/* Region Filter + Layer Mode */}
+          <div className="flex items-center gap-2 w-full sm:w-auto min-w-0">
+            <select
+              value={regionFilter}
+              onChange={(e) => setRegionFilter(e.target.value)}
+              className="flex-1 min-w-0 sm:flex-none h-8 px-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-lg text-xs font-medium text-neutral-900 dark:text-white truncate"
+            >
+              <option value="ALL">Semua Wilayah</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
 
-          {/* Layer Mode */}
-          <div className="inline-flex rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[11px] font-semibold">
-            {(['ALL', 'ODC', 'ODP'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setLayerMode(m)}
-                className={`px-2.5 py-1.5 cursor-pointer transition-colors ${
-                  layerMode === m
-                    ? 'bg-[#FC4C13] text-white'
-                    : 'bg-neutral-50 dark:bg-[#141414] text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#262626]'
-                }`}
-              >
-                {m === 'ALL' ? 'Semua' : m}
-              </button>
-            ))}
+            <div className="inline-flex shrink-0 h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[11px] font-semibold">
+              {(['ALL', 'ODC', 'ODP'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setLayerMode(m)}
+                  className={`px-2.5 cursor-pointer transition-colors whitespace-nowrap ${
+                    layerMode === m
+                      ? 'bg-[#FC4C13] text-white'
+                      : 'bg-neutral-50 dark:bg-[#141414] text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#262626]'
+                  }`}
+                >
+                  {m === 'ALL' ? 'Semua' : m}
+                </button>
+              ))}
+            </div>
           </div>
-
-          {/* Connection Lines Toggle */}
-          <button
-            type="button"
-            onClick={() => setShowLines((v) => !v)}
-            className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
-              showLines
-                ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-200 dark:border-blue-500/40 text-blue-700 dark:text-blue-300'
-                : 'bg-neutral-50 dark:bg-[#141414] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400'
-            }`}
-          >
-            <Layers className="h-3.5 w-3.5" />
-            <span>Garis Jalur</span>
-          </button>
         </div>
 
         {/* Right actions */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {totalMissing > 0 && (
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto min-w-0">
+          {/* Action toggles row */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {totalMissing > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowMissingDrawer((v) => !v)}
+                className="h-8 px-2.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{totalMissing} belum ada titik</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setShowMissingDrawer((v) => !v)}
-              className="px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 text-[11px] font-semibold flex items-center gap-1.5 cursor-pointer"
-            >
-              <AlertCircle className="h-3.5 w-3.5" />
-              <span>{totalMissing} belum ada titik</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleFitAll}
-            disabled={plottedPoints.length === 0}
-            title="Tampilkan Semua Titik"
-            className="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-[#262626] dark:hover:bg-[#333] text-neutral-900 dark:text-neutral-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40"
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            <span>Fokus Semua</span>
-          </button>
-
-          {/* Label Jalan Toggle (berlaku pada Satelit & Gelap) */}
-          {(tileStyle === 'earth' || tileStyle === 'dark') && (
-            <button
-              type="button"
-              onClick={() => setShowLabels((v) => !v)}
-              title="Tampilkan / Sembunyikan Nama Jalan & Daerah"
-              className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors ${
-                showLabels
-                  ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+              onClick={() => setShowLines((v) => !v)}
+              className={`h-8 flex-1 sm:flex-none justify-center px-2.5 rounded-lg border text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                showLines
+                  ? 'bg-blue-50 dark:bg-blue-500/15 border-blue-200 dark:border-blue-500/40 text-blue-700 dark:text-blue-300'
                   : 'bg-neutral-50 dark:bg-[#141414] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400'
               }`}
             >
-              Label Jalan
+              <Layers className="h-3.5 w-3.5 shrink-0" />
+              <span>Garis Jalur</span>
             </button>
-          )}
 
-          {/* Tile Style Switcher: Satelit (Earth) / Peta Bersih (Voyager) / Jalan OSM / Gelap */}
-          <div className="inline-flex rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={handleFitAll}
+              disabled={plottedPoints.length === 0}
+              title="Tampilkan Semua Titik"
+              className="h-8 flex-1 sm:flex-none justify-center px-2.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 dark:bg-[#262626] dark:hover:bg-[#333] text-neutral-900 dark:text-neutral-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-40 whitespace-nowrap"
+            >
+              <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+              <span>Fokus</span>
+            </button>
+
+            {/* Label Jalan Toggle (berlaku pada Satelit & Gelap) */}
+            {(tileStyle === 'earth' || tileStyle === 'dark') && (
+              <button
+                type="button"
+                onClick={() => setShowLabels((v) => !v)}
+                title="Tampilkan / Sembunyikan Nama Jalan & Daerah"
+                className={`h-8 flex-1 sm:flex-none justify-center px-2.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  showLabels
+                    ? 'bg-emerald-50 dark:bg-emerald-500/15 border-emerald-200 dark:border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
+                    : 'bg-neutral-50 dark:bg-[#141414] border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-400'
+                }`}
+              >
+                Label Jalan
+              </button>
+            )}
+          </div>
+
+          {/* Tile Style Switcher: Satelit (Earth) / Peta Bersih / Jalan OSM / Gelap */}
+          <div className="grid grid-cols-4 sm:inline-flex w-full sm:w-auto h-8 rounded-lg border border-neutral-200 dark:border-neutral-700 overflow-hidden text-[10px] sm:text-[11px] font-semibold">
             {(['earth', 'voyager', 'osm', 'dark'] as MapTileStyle[]).map((style) => (
               <button
                 key={style}
                 type="button"
                 onClick={() => setTileStyle(style)}
-                className={`px-2.5 py-1.5 cursor-pointer transition-colors flex items-center gap-1 ${
+                className={`px-1 sm:px-2.5 cursor-pointer transition-colors flex items-center justify-center gap-1 min-w-0 whitespace-nowrap ${
                   tileStyle === style
                     ? 'bg-neutral-950 dark:bg-white text-white dark:text-neutral-950'
                     : 'bg-neutral-50 dark:bg-[#141414] text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-[#262626]'
                 }`}
               >
                 {style === 'dark' ? (
-                  <Moon className="h-3 w-3" />
+                  <Moon className="h-3 w-3 hidden sm:block shrink-0" />
                 ) : style === 'osm' ? (
-                  <Sun className="h-3 w-3" />
+                  <Sun className="h-3 w-3 hidden sm:block shrink-0" />
                 ) : null}
-                <span>{MAP_TILE_STYLE_LABELS[style]}</span>
+                <span className="truncate">{MAP_TILE_STYLE_LABELS[style]}</span>
               </button>
             ))}
           </div>
@@ -592,9 +595,9 @@ export const NetworkMapView: React.FC<NetworkMapViewProps> = ({
         <div
           className={`${
             selection ? 'lg:col-span-8' : 'lg:col-span-12'
-          } relative bg-white dark:bg-[#1D1D1D] rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden min-h-[480px] lg:min-h-[600px]`}
+          } relative bg-white dark:bg-[#1D1D1D] rounded-xl border border-neutral-200 dark:border-neutral-800 overflow-hidden min-h-[380px] sm:min-h-[480px] lg:min-h-[600px]`}
         >
-          <div ref={mapContainerRef} className="w-full h-[480px] lg:h-[600px] z-0" />
+          <div ref={mapContainerRef} className="w-full h-[380px] sm:h-[480px] lg:h-[600px] z-0" />
 
           {/* Empty state overlay when no markers plotted yet */}
           {!isLoading && plottedPoints.length === 0 && (
@@ -621,7 +624,7 @@ export const NetworkMapView: React.FC<NetworkMapViewProps> = ({
           )}
 
           {/* Legend */}
-          <div className="absolute bottom-3 left-3 z-[400] bg-white/95 dark:bg-[#1D1D1D]/95 backdrop-blur-xs border border-neutral-200 dark:border-neutral-700 rounded-xl px-3 py-2 shadow-lg flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-medium text-neutral-800 dark:text-neutral-200">
+          <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:bottom-3 sm:left-3 sm:right-auto z-[400] bg-white/95 dark:bg-[#1D1D1D]/95 backdrop-blur-xs border border-neutral-200 dark:border-neutral-700 rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 shadow-lg flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 sm:gap-x-3 gap-y-1 text-[10px] sm:text-[11px] font-medium text-neutral-800 dark:text-neutral-200">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-3 h-3 rounded bg-blue-600 border border-white shadow-xs inline-block" />
               <span>ODC</span>
