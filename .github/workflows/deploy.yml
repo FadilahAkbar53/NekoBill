@@ -1,0 +1,139 @@
+name: Deploy NekoBill to VPS
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-nekobill-production
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build on GitHub & Deploy dist to VPS
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'pnpm'
+
+      - name: Install dependencies (including devDependencies for build)
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm prisma:generate
+
+      - name: Build shared, api, and web
+        run: pnpm build
+
+      - name: Pack prebuilt dist artifacts
+        run: |
+          tar -czf /tmp/nekobill-dist.tar.gz \
+            packages/shared/dist \
+            apps/api/dist \
+            apps/web/dist
+          ls -lh /tmp/nekobill-dist.tar.gz
+
+      - name: Configure SSH key
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+      - name: Upload dist archive to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+        run: |
+          scp -i ~/.ssh/id_deploy -P "$VPS_PORT" \
+            /tmp/nekobill-dist.tar.gz \
+            "${VPS_USER}@${VPS_HOST}:/tmp/nekobill-dist.tar.gz"
+
+      - name: Update VPS repo, swap dist, and restart PM2
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" "${VPS_USER}@${VPS_HOST}" "APP_DIR='${VPS_APP_DIR}' bash -s" << 'EOF'
+            set -euo pipefail
+
+            # Load NVM & global Node/PM2/pnpm binaries in non-interactive SSH
+            export NVM_DIR="$HOME/.nvm"
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+              . "$NVM_DIR/nvm.sh"
+            fi
+            export PATH="$HOME/.local/share/pnpm:$PATH"
+
+            cd "$APP_DIR"
+
+            PREV_SHA="$(git rev-parse HEAD)"
+
+            echo "==> 1. Sync git master"
+            git fetch origin master
+            git pull --ff-only origin master
+
+            NEW_SHA="$(git rev-parse HEAD)"
+            CHANGED_FILES="$(git diff --name-only "$PREV_SHA" "$NEW_SHA" || true)"
+
+            if echo "$CHANGED_FILES" | grep -qE '(^|/)(package\.json|pnpm-lock\.yaml)$'; then
+              echo "==> 2. Dependencies changed -> installing packages"
+              pnpm install --frozen-lockfile --prod=false --prefer-offline
+            else
+              echo "==> 2. Dependencies unchanged -> skipping pnpm install"
+            fi
+
+            if echo "$CHANGED_FILES" | grep -qE '^apps/api/prisma/schema\.prisma$'; then
+              echo "==> 3. Prisma schema changed -> running prisma generate"
+              pnpm prisma:generate
+            else
+              echo "==> 3. Prisma schema unchanged -> skipping prisma generate"
+            fi
+
+            echo "==> 4. Extracting prebuilt dist artifacts (atomic swap)"
+            TMP_DIR="$(mktemp -d)"
+            trap 'rm -rf "$TMP_DIR" /tmp/nekobill-dist.tar.gz' EXIT
+            tar -xzf /tmp/nekobill-dist.tar.gz -C "$TMP_DIR"
+
+            for target in packages/shared/dist apps/api/dist apps/web/dist; do
+              rm -rf "${target}.prev"
+              if [ -d "$target" ]; then
+                mv "$target" "${target}.prev"
+              fi
+              mv "$TMP_DIR/$target" "$target"
+              rm -rf "${target}.prev"
+            done
+
+            echo "==> 5. Ensure Nginx read permissions on web dist"
+            chmod -R o+rX "$APP_DIR/apps/web/dist"
+
+            echo "==> 6. Restart PM2"
+            pm2 restart nekobill-api --update-env
+            pm2 status nekobill-api
+          EOF
+
+      - name: Cleanup SSH key from runner
+        if: always()
+        run: rm -f ~/.ssh/id_deploy /tmp/nekobill-dist.tar.gz
