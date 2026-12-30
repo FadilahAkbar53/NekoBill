@@ -29,24 +29,24 @@ export class SuperAdminService {
   private async ensurePartnershipColumns() {
     if (this.hasEnsuredPartnershipSchema) return;
     try {
-      await prisma.$executeRawUnsafe(`ALTER TYPE "SaasPlanTier" ADD VALUE IF NOT EXISTS 'PER_SUBSCRIBER';`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS billing_model VARCHAR(30) DEFAULT 'FLAT';`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS price_per_subscriber DOUBLE PRECISION DEFAULT 0;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS is_unlimited_customers BOOLEAN DEFAULT false;`).catch(() => {});
+      await prisma.$executeRawUnsafe(`ALTER TYPE "SaasPlanTier" ADD VALUE IF NOT EXISTS 'PER_SUBSCRIBER';`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS billing_model VARCHAR(30) DEFAULT 'FLAT';`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS price_per_subscriber DOUBLE PRECISION DEFAULT 0;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS is_unlimited_customers BOOLEAN DEFAULT false;`).catch(() => { });
 
-      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS plan_code VARCHAR(50);`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_model VARCHAR(30) DEFAULT 'FLAT';`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS price_per_subscriber DOUBLE PRECISION;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS partnership_billing_day INTEGER DEFAULT 1;`).catch(() => {});
+      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS plan_code VARCHAR(50);`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS billing_model VARCHAR(30) DEFAULT 'FLAT';`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS price_per_subscriber DOUBLE PRECISION;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE tenants ADD COLUMN IF NOT EXISTS partnership_billing_day INTEGER DEFAULT 1;`).catch(() => { });
 
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS billing_model VARCHAR(30) DEFAULT 'FLAT';`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS billable_customer_count INTEGER;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS active_customer_count INTEGER;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS isolated_customer_count INTEGER;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS price_per_subscriber DOUBLE PRECISION;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS billing_breakdown TEXT;`).catch(() => {});
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS billing_model VARCHAR(30) DEFAULT 'FLAT';`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS billable_customer_count INTEGER;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS active_customer_count INTEGER;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS isolated_customer_count INTEGER;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS price_per_subscriber DOUBLE PRECISION;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_invoices ADD COLUMN IF NOT EXISTS billing_breakdown TEXT;`).catch(() => { });
 
-      await prisma.$executeRawUnsafe(`ALTER TABLE customers ADD COLUMN IF NOT EXISTS terminated_at TIMESTAMP;`).catch(() => {});
+      await prisma.$executeRawUnsafe(`ALTER TABLE customers ADD COLUMN IF NOT EXISTS terminated_at TIMESTAMP;`).catch(() => { });
       this.hasEnsuredPartnershipSchema = true;
     } catch (err) {
       console.error('[SuperAdminService] ensurePartnershipColumns error:', err);
@@ -92,8 +92,8 @@ export class SuperAdminService {
       tariffOverride !== undefined && tariffOverride !== null
         ? Number(tariffOverride)
         : meta.price_per_subscriber !== null && meta.price_per_subscriber !== undefined
-        ? Number(meta.price_per_subscriber)
-        : Number(meta.plan_price_per_subscriber || meta.plan_price || 2000);
+          ? Number(meta.price_per_subscriber)
+          : Number(meta.plan_price_per_subscriber || meta.plan_price || 2000);
 
     const billableCount = activeCount + isolatedCount;
     const amount = Math.max(0, billableCount * unitPrice);
@@ -209,8 +209,8 @@ export class SuperAdminService {
       const matchedPlan = planMap[effectivePlanCode];
       const billingModel = String(
         extra.billing_model ||
-          matchedPlan?.billingModel ||
-          (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
+        matchedPlan?.billingModel ||
+        (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
       ).toUpperCase();
       const isUnlimitedCustomers =
         billingModel === 'PER_SUBSCRIBER' || Boolean(matchedPlan?.isUnlimitedCustomers) || t.maxCustomers <= 0;
@@ -265,11 +265,11 @@ export class SuperAdminService {
         odpCount,
         owner: owner
           ? {
-              id: owner.id,
-              name: owner.fullName,
-              email: owner.email,
-              phone: owner.phone
-            }
+            id: owner.id,
+            name: owner.fullName,
+            email: owner.email,
+            phone: owner.phone
+          }
           : null,
         createdAt: t.createdAt,
         updatedAt: t.updatedAt
@@ -394,8 +394,8 @@ export class SuperAdminService {
       const matchedPlan = planMap[effectivePlanCode];
       const billingModel = String(
         extra.billing_model ||
-          matchedPlan?.billingModel ||
-          (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
+        matchedPlan?.billingModel ||
+        (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
       ).toUpperCase();
       const isUnlimitedCustomers =
         billingModel === 'PER_SUBSCRIBER' || Boolean(matchedPlan?.isUnlimitedCustomers) || t.maxCustomers <= 0;
@@ -432,11 +432,11 @@ export class SuperAdminService {
         odpCount: t._count.odps,
         owner: owner
           ? {
-              id: owner.id,
-              name: owner.fullName,
-              email: owner.email,
-              phone: owner.phone
-            }
+            id: owner.id,
+            name: owner.fullName,
+            email: owner.email,
+            phone: owner.phone
+          }
           : null,
         createdAt: t.createdAt,
         updatedAt: t.updatedAt
@@ -614,8 +614,8 @@ export class SuperAdminService {
     const matchedPlan = livePlans.find((p) => String(p.code).toUpperCase() === effectivePlanCode);
     const billingModel = String(
       extra.billing_model ||
-        matchedPlan?.billingModel ||
-        (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
+      matchedPlan?.billingModel ||
+      (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
     ).toUpperCase();
     const isUnlimitedCustomers =
       billingModel === 'PER_SUBSCRIBER' || Boolean(matchedPlan?.isUnlimitedCustomers) || tenant.maxCustomers <= 0;
@@ -694,11 +694,11 @@ export class SuperAdminService {
         lastLoginAt: lastLoginAudit?.createdAt || null,
         owner: ownerUser
           ? {
-              id: ownerUser.id,
-              name: ownerUser.fullName,
-              email: ownerUser.email,
-              phone: ownerUser.phone
-            }
+            id: ownerUser.id,
+            name: ownerUser.fullName,
+            email: ownerUser.email,
+            phone: ownerUser.phone
+          }
           : null
       },
       customerAnalytics: {
@@ -866,8 +866,8 @@ export class SuperAdminService {
       planBillingModel === 'PER_SUBSCRIBER'
         ? 0
         : input.maxCustomers !== undefined
-        ? Number(input.maxCustomers)
-        : defaultMaxCustomers;
+          ? Number(input.maxCustomers)
+          : defaultMaxCustomers;
     const finalMaxStaff = input.maxStaff ? Number(input.maxStaff) : defaultMaxStaff;
     const finalPricePerSub =
       planBillingModel === 'PER_SUBSCRIBER'
@@ -1370,8 +1370,8 @@ export class SuperAdminService {
           updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
         );
       `);
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS qris_image_url TEXT;`).catch(() => {});
-      await prisma.$executeRawUnsafe(`ALTER TABLE saas_payment_methods ALTER COLUMN qr_image_url TYPE TEXT;`).catch(() => {});
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_plans ADD COLUMN IF NOT EXISTS qris_image_url TEXT;`).catch(() => { });
+      await prisma.$executeRawUnsafe(`ALTER TABLE saas_payment_methods ALTER COLUMN qr_image_url TYPE TEXT;`).catch(() => { });
 
       // 3. saas_invoices
       await prisma.$executeRawUnsafe(`
@@ -1476,7 +1476,7 @@ export class SuperAdminService {
           VALUES
           (
             'pb-welcome-001',
-            'Selamat Datang di Platform SaaS NekoBill v2.4',
+            'Selamat Datang di Platform SaaS NekoBill',
             'Selamat bergabung di sistem billing ISP FTTH modern. Platform ini dilengkapi manajemen MikroTik API, pemetaan ODP kabel fiber, WhatsApp Gateway, dan billing otomatis prorate.',
             'INFO',
             'NORMAL',
@@ -1485,17 +1485,6 @@ export class SuperAdminService {
             'PUBLISHED',
             CURRENT_TIMESTAMP
           ),
-          (
-            'pb-maint-002',
-            'Pemberitahuan Pemeliharaan Server Rutin',
-            'Akan dilakukan peningkatan kapasitas infrastruktur cloud database dan optimasi bandwidth server pada hari Minggu pukul 01:00 - 02:00 WIB. Layanan operasional tetap berjalan normal.',
-            'MAINTENANCE',
-            'HIGH',
-            'ALL_ISPS',
-            'BANNER',
-            'PUBLISHED',
-            CURRENT_TIMESTAMP
-          );
         `);
       }
 
@@ -1672,8 +1661,8 @@ export class SuperAdminService {
         p.price_per_subscriber !== null && p.price_per_subscriber !== undefined && Number(p.price_per_subscriber) > 0
           ? Number(p.price_per_subscriber)
           : billingModel === 'PER_SUBSCRIBER'
-          ? Number(p.price) || 2000
-          : 0;
+            ? Number(p.price) || 2000
+            : 0;
 
       return {
         id: p.id,
@@ -1868,8 +1857,8 @@ export class SuperAdminService {
     const price = isPerSub
       ? pricePerSubscriber
       : data.price !== undefined
-      ? Number(data.price)
-      : Number(current.price);
+        ? Number(data.price)
+        : Number(current.price);
     if (isNaN(price) || price <= 0) {
       throw httpError('Harga paket / tarif per pelanggan harus lebih dari Rp 0 (tidak ada paket gratis)', 400);
     }
@@ -1877,8 +1866,8 @@ export class SuperAdminService {
     const maxCustomers = isUnlimitedCustomers
       ? 0
       : data.maxCustomers !== undefined
-      ? Number(data.maxCustomers)
-      : Number(current.max_customers);
+        ? Number(data.maxCustomers)
+        : Number(current.max_customers);
     const maxStaff = data.maxStaff !== undefined ? Number(data.maxStaff) : Number(current.max_staff);
     const maxRouters = data.maxRouters !== undefined ? Number(data.maxRouters) : Number(current.max_routers);
     const description = data.description !== undefined ? data.description?.trim() || null : current.description;
@@ -2257,8 +2246,8 @@ export class SuperAdminService {
     const planRow = planRes[0];
     const billingModel = String(
       tenant.billing_model ||
-        planRow?.billing_model ||
-        (planCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
+      planRow?.billing_model ||
+      (planCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
     ).toUpperCase();
 
     let amount = data.amount !== undefined ? Number(data.amount) : 0;
@@ -2282,10 +2271,10 @@ export class SuperAdminService {
       amount = planRow?.price
         ? Number(planRow.price)
         : planCode === 'PRO'
-        ? 1200000
-        : planCode === 'STARTER'
-        ? 150000
-        : 450000;
+          ? 1200000
+          : planCode === 'STARTER'
+            ? 150000
+            : 450000;
     }
 
     const now = new Date();
@@ -2377,8 +2366,8 @@ export class SuperAdminService {
       const planRow = planRes[0];
       const billingModel = String(
         t.billing_model ||
-          planRow?.billing_model ||
-          (planCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
+        planRow?.billing_model ||
+        (planCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
       ).toUpperCase();
 
       // When triggered by daily scheduler for partnership billing day, only process matching PER_SUBSCRIBER tenants
@@ -2425,10 +2414,10 @@ export class SuperAdminService {
         amount = planRow?.price
           ? Number(planRow.price)
           : planCode === 'PRO'
-          ? 1200000
-          : planCode === 'STARTER'
-          ? 150000
-          : 450000;
+            ? 1200000
+            : planCode === 'STARTER'
+              ? 150000
+              : 450000;
       }
 
       const billingDay = Math.min(28, Math.max(1, Number(t.partnership_billing_day || 10)));
@@ -2856,8 +2845,8 @@ export class SuperAdminService {
     const matchedPlanMeta = planMetaMap[effectivePlanCode] || {};
     const tenantBillingModel = String(
       tenant.billing_model ||
-        matchedPlanMeta.billing_model ||
-        (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
+      matchedPlanMeta.billing_model ||
+      (effectivePlanCode === 'PER_SUBSCRIBER' ? 'PER_SUBSCRIBER' : 'FLAT')
     ).toUpperCase();
     const isUnlimitedCustomers =
       tenantBillingModel === 'PER_SUBSCRIBER' || Boolean(matchedPlanMeta.is_unlimited_customers) || tenant.maxCustomers <= 0;
@@ -4122,7 +4111,7 @@ export class SuperAdminService {
           })
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     let token: string | undefined;
     if (emailChanged) {
@@ -4248,7 +4237,7 @@ export class SuperAdminService {
           })
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return { updated: true, token };
   }
