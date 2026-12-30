@@ -43,14 +43,18 @@ export function errorHandler(
 ) {
   console.error('[Error Handler]', err);
 
-  // Handle Zod Validation Error
-  if (err instanceof ZodError) {
+  // Handle Zod Validation Error (duck-typed fallback handles dual pnpm/zod instances safely)
+  const isZodError =
+    err instanceof ZodError ||
+    (err?.name === 'ZodError' && Array.isArray(err?.issues || err?.errors));
+  if (isZodError) {
+    const issues = Array.isArray(err?.issues) ? err.issues : Array.isArray(err?.errors) ? err.errors : [];
     return res.status(400).json({
       success: false,
       message: 'Validasi input gagal',
-      errors: err.errors.map((e) => ({
-        field: e.path.join('.'),
-        message: e.message
+      errors: issues.map((e: any) => ({
+        field: Array.isArray(e?.path) ? e.path.join('.') : String(e?.path || ''),
+        message: String(e?.message || 'Input tidak valid')
       }))
     });
   }

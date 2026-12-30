@@ -78,6 +78,8 @@ export const PaymentsPage: React.FC = () => {
   const [paymentMethodType, setPaymentMethodType] = useState<PaymentMethodType>(PaymentMethodType.CASH);
   const [paymentMethodName, setPaymentMethodName] = useState('Tunai Kasir');
   const [paymentNotes, setPaymentNotes] = useState('');
+  const [modalCustomerSearch, setModalCustomerSearch] = useState('');
+  const [modalRegionFilter, setModalRegionFilter] = useState('ALL');
 
   // Queries
   // 1. Pending Payments (Khusus yang Menunggu Verifikasi Bukti Transfer / Setoran Teknisi)
@@ -115,6 +117,46 @@ export const PaymentsPage: React.FC = () => {
     queryKey: ['customers-list-for-payment'],
     queryFn: async () => (await api.get('/customers', { params: { limit: 2000 } })).data.data
   });
+
+  const { data: networkRegions } = useQuery({
+    queryKey: ['network-regions'],
+    queryFn: async () => (await api.get('/network/regions')).data.data
+  });
+
+  const getCustomerRegion = (c: any): { id: string | null; name: string } => {
+    const svcWithRegion = (c?.services || []).find((s: any) => s?.odpPort?.odp?.odc?.region);
+    const region = svcWithRegion?.odpPort?.odp?.odc?.region;
+    if (region?.id) return { id: region.id, name: region.name };
+    const fallback = c?.village || c?.district || '';
+    return { id: null, name: fallback ? `${fallback} (Tanpa ODP)` : 'Belum Dipetakan' };
+  };
+
+  const selectedCustomerObj = React.useMemo(
+    () => (customers || []).find((c: any) => c.id === selectedCustomerId) || null,
+    [customers, selectedCustomerId]
+  );
+
+  const filteredModalCustomers = React.useMemo(() => {
+    const q = modalCustomerSearch.trim().toLowerCase();
+    return (customers || [])
+      .filter((c: any) => {
+        const reg = getCustomerRegion(c);
+        if (modalRegionFilter === 'UNMAPPED') {
+          if (reg.id !== null) return false;
+        } else if (modalRegionFilter !== 'ALL') {
+          if (reg.id !== modalRegionFilter) return false;
+        }
+        if (q) {
+          const matchName = String(c.fullName || '').toLowerCase().includes(q);
+          const matchNum = String(c.customerNumber || '').toLowerCase().includes(q);
+          if (!matchName && !matchNum) return false;
+        }
+        return true;
+      })
+      .sort((a: any, b: any) =>
+        String(a.fullName || '').localeCompare(String(b.fullName || ''), 'id')
+      );
+  }, [customers, modalCustomerSearch, modalRegionFilter]);
 
   const { data: paymentMethods } = useQuery({
     queryKey: ['payment-methods'],
@@ -177,6 +219,8 @@ export const PaymentsPage: React.FC = () => {
       setSelectedInvoiceIds([]);
       setPaymentAmount(0);
       setPaymentNotes('');
+      setModalCustomerSearch('');
+      setModalRegionFilter('ALL');
       const data = res?.data;
       if (isTechnician) {
         setTechDepositMessage(
@@ -1072,30 +1116,148 @@ export const PaymentsPage: React.FC = () => {
                     : chosenMethod?.name || paymentMethodName,
                   accountNumber: !isTechnician ? chosenMethod?.accountNumber || undefined : undefined,
                   accountHolder: !isTechnician ? chosenMethod?.accountHolder || undefined : undefined,
-                  notes: paymentNotes
+                  notes: paymentNotes,
+                  settlementMode: 'PARTIAL'
                 });
               }}
               className="space-y-4 text-xs"
             >
               <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Pilih Pelanggan</label>
-                <select
-                  required
-                  value={selectedCustomerId}
-                  onChange={(e) => {
-                    setSelectedCustomerId(e.target.value);
-                    setSelectedInvoiceIds([]);
-                    setPaymentAmount(0);
-                  }}
-                  className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
-                >
-                  <option value="">-- Pilih Pelanggan --</option>
-                  {customers?.map((c: any) => (
-                    <option key={c.id} value={c.id}>
-                      {c.fullName} ({c.customerNumber}) - {c.status}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block font-bold text-neutral-900 dark:text-neutral-200">
+                    Pilih Pelanggan <span className="text-rose-500">*</span>
+                  </label>
+                  {!selectedCustomerObj && (
+                    <span className="text-[10px] text-neutral-500 dark:text-neutral-400 tabular-nums">
+                      {filteredModalCustomers.length} dari {(customers || []).length} pelanggan
+                    </span>
+                  )}
+                </div>
+
+                {selectedCustomerObj ? (
+                  <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-neutral-50 dark:bg-[#141414] border border-[#FC4C13]/50">
+                    <div className="min-w-0">
+                      <div className="font-bold text-neutral-950 dark:text-white truncate">
+                        {selectedCustomerObj.fullName}{' '}
+                        <span className="font-mono font-normal text-neutral-500 dark:text-neutral-400">
+                          ({selectedCustomerObj.customerNumber})
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5 text-[10px] text-neutral-600 dark:text-neutral-400">
+                        <span>{getCustomerRegion(selectedCustomerObj).name}</span>
+                        <span>•</span>
+                        <span
+                          className={`font-semibold ${
+                            selectedCustomerObj.status === 'ACTIVE'
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : selectedCustomerObj.status === 'ISOLATED'
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-amber-600 dark:text-amber-400'
+                          }`}
+                        >
+                          {selectedCustomerObj.status}
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCustomerId('');
+                        setSelectedInvoiceIds([]);
+                        setPaymentAmount(0);
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-[#1D1D1D] hover:border-[#FC4C13] text-[11px] font-semibold text-neutral-800 dark:text-neutral-200 cursor-pointer shrink-0"
+                    >
+                      Ganti
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                      <div className="relative sm:col-span-3">
+                        <Search className="h-3.5 w-3.5 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="text"
+                          value={modalCustomerSearch}
+                          onChange={(e) => setModalCustomerSearch(e.target.value)}
+                          placeholder="Cari nama atau ID pelanggan..."
+                          className="w-full h-9 pl-8 pr-7 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-[#FC4C13]/30 focus:border-[#FC4C13]"
+                        />
+                        {modalCustomerSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setModalCustomerSearch('')}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
+                            title="Hapus pencarian"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+
+                      <select
+                        value={modalRegionFilter}
+                        onChange={(e) => setModalRegionFilter(e.target.value)}
+                        className="sm:col-span-2 h-9 px-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-medium text-neutral-900 dark:text-neutral-100 truncate"
+                      >
+                        <option value="ALL">Semua Wilayah</option>
+                        {(networkRegions || []).map((reg: any) => (
+                          <option key={reg.id} value={reg.id}>
+                            {reg.name}
+                          </option>
+                        ))}
+                        <option value="UNMAPPED">Tanpa ODP</option>
+                      </select>
+                    </div>
+
+                    <div className="max-h-44 overflow-y-auto border border-neutral-200 dark:border-neutral-700 rounded-xl divide-y divide-neutral-200 dark:divide-neutral-800 bg-neutral-50 dark:bg-[#141414]">
+                      {filteredModalCustomers.length > 0 ? (
+                        filteredModalCustomers.map((c: any) => {
+                          const reg = getCustomerRegion(c);
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCustomerId(c.id);
+                                setSelectedInvoiceIds([]);
+                                setPaymentAmount(0);
+                              }}
+                              className="w-full text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-neutral-100 dark:hover:bg-[#1F1F1F] transition-colors cursor-pointer"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-neutral-950 dark:text-white truncate">
+                                  {c.fullName}{' '}
+                                  <span className="font-mono font-normal text-neutral-500 dark:text-neutral-400">
+                                    ({c.customerNumber})
+                                  </span>
+                                </div>
+                                <div className="text-[10px] text-neutral-500 dark:text-neutral-400 truncate">
+                                  {reg.name}
+                                </div>
+                              </div>
+                              <span
+                                className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                                  c.status === 'ACTIVE'
+                                    ? 'bg-emerald-100 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : c.status === 'ISOLATED'
+                                    ? 'bg-rose-100 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                                    : 'bg-amber-100 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                }`}
+                              >
+                                {c.status}
+                              </span>
+                            </button>
+                          );
+                        })
+                      ) : (
+                        <div className="p-4 text-center text-neutral-500 dark:text-neutral-400 text-[11px]">
+                          Pelanggan tidak ditemukan untuk filter ini.
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {selectedCustomerId && (
@@ -1211,30 +1373,127 @@ export const PaymentsPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">Catatan Transaksi</label>
+                <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
+                  Catatan Transaksi
+                  {!isTechnician &&
+                    selectedInvoiceIds.length > 0 &&
+                    Number(paymentAmount) > 0 &&
+                    Number(paymentAmount) <
+                      (unpaidInvoices || [])
+                        .filter((i: any) => selectedInvoiceIds.includes(i.id))
+                        .reduce((s: number, i: any) => s + Number(i.remainingAmount || 0), 0) && (
+                      <span className="font-normal text-amber-700 dark:text-amber-300 ml-1">
+                        (wajib min. 5 karakter bila pilih Bayar Khusus & Lunas)
+                      </span>
+                    )}
+                </label>
                 <input
                   type="text"
-                  placeholder="misal: Diterima lunas di loket kantor..."
+                  placeholder="misal: Diterima lunas di loket kantor / kesepakatan diskon..."
                   value={paymentNotes}
                   onChange={(e) => setPaymentNotes(e.target.value)}
                   className="w-full px-3 py-2 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl"
                 />
               </div>
 
-              <div className="pt-2 flex justify-end gap-2">
-                <button type="button" onClick={() => setShowRecordModal(false)} className="px-4 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 font-semibold rounded-xl cursor-pointer transition-colors">Batal</button>
-                <button
-                  type="submit"
-                  disabled={recordPaymentMutation.isPending || selectedInvoiceIds.length === 0}
-                  className="px-5 py-2 bg-emerald-600 hover:bg-emerald-500/100 text-white rounded-xl font-semibold shadow-md disabled:opacity-50"
-                >
-                  {recordPaymentMutation.isPending
-                    ? 'Menyimpan...'
-                    : isTechnician
-                    ? 'Kirim Catatan Titipan Tunai'
-                    : 'Konfirmasi & Terbitkan Kuitansi'}
-                </button>
-              </div>
+              {(() => {
+                const totalRemainingSelected = (unpaidInvoices || [])
+                  .filter((i: any) => selectedInvoiceIds.includes(i.id))
+                  .reduce((s: number, i: any) => s + Number(i.remainingAmount || 0), 0);
+                const amt = Number(paymentAmount) || 0;
+                const isUnderpaid =
+                  !isTechnician &&
+                  selectedInvoiceIds.length > 0 &&
+                  amt > 0 &&
+                  amt < totalRemainingSelected;
+                const shortfall = Math.max(0, totalRemainingSelected - amt);
+
+                const handleDiscountFull = () => {
+                  if (selectedInvoiceIds.length === 0) return;
+                  if (paymentNotes.trim().length < 5) {
+                    alert('Isi Catatan Transaksi minimal 5 karakter sebagai alasan potongan / pelunasan khusus.');
+                    return;
+                  }
+                  const ok = window.confirm(
+                    `Konfirmasi BAYAR KHUSUS & LUNAS?\n\n• Uang diterima (masuk laporan): Rp ${amt.toLocaleString('id-ID')}\n• Sisa tagihan dihapuskan sebagai diskon: Rp ${shortfall.toLocaleString('id-ID')}\n• Status tagihan langsung: LUNAS\n• Alasan: ${paymentNotes.trim()}\n\nLanjutkan?`
+                  );
+                  if (!ok) return;
+                  const chosenMethod = activePaymentMethods.find((pm: any) => pm.id === selectedPaymentMethodId);
+                  recordPaymentMutation.mutate({
+                    customerId: selectedCustomerId,
+                    invoiceIds: selectedInvoiceIds,
+                    amount: amt,
+                    paymentMethodId: selectedPaymentMethodId || undefined,
+                    methodType: chosenMethod?.type || paymentMethodType,
+                    methodName: chosenMethod?.name || paymentMethodName,
+                    accountNumber: chosenMethod?.accountNumber || undefined,
+                    accountHolder: chosenMethod?.accountHolder || undefined,
+                    notes: paymentNotes.trim(),
+                    settlementMode: 'DISCOUNT_FULL'
+                  });
+                };
+
+                return (
+                  <>
+                    {isUnderpaid && (
+                      <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-900 dark:text-amber-200 text-[11px] space-y-1">
+                        <div className="font-bold">
+                          Nominal kurang Rp {shortfall.toLocaleString('id-ID')} dari sisa tagihan Rp{' '}
+                          {totalRemainingSelected.toLocaleString('id-ID')}.
+                        </div>
+                        <div>
+                          • <strong>Bayar Sebagian</strong>: sisa Rp {shortfall.toLocaleString('id-ID')} tetap menjadi tunggakan (status <em>Sebagian</em>).
+                        </div>
+                        <div>
+                          • <strong>Bayar Khusus & Lunas</strong>: sisa Rp {shortfall.toLocaleString('id-ID')} dicatat sebagai potongan/diskon dan tagihan langsung <strong>Lunas</strong>.
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="pt-2 flex flex-wrap justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowRecordModal(false)}
+                        className="px-4 py-2 bg-white hover:bg-neutral-50 dark:hover:bg-neutral-200 text-neutral-950 border border-neutral-200 dark:border-neutral-300 font-semibold rounded-xl cursor-pointer transition-colors"
+                      >
+                        Batal
+                      </button>
+
+                      {isUnderpaid ? (
+                        <>
+                          <button
+                            type="submit"
+                            disabled={recordPaymentMutation.isPending || selectedInvoiceIds.length === 0}
+                            className="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold shadow-sm disabled:opacity-50 cursor-pointer transition-colors"
+                          >
+                            {recordPaymentMutation.isPending ? 'Menyimpan...' : 'Bayar Sebagian'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleDiscountFull}
+                            disabled={recordPaymentMutation.isPending || selectedInvoiceIds.length === 0}
+                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-sm disabled:opacity-50 cursor-pointer transition-colors"
+                          >
+                            {recordPaymentMutation.isPending ? 'Menyimpan...' : 'Bayar Khusus & Lunas'}
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="submit"
+                          disabled={recordPaymentMutation.isPending || selectedInvoiceIds.length === 0}
+                          className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-semibold shadow-md disabled:opacity-50 cursor-pointer transition-colors"
+                        >
+                          {recordPaymentMutation.isPending
+                            ? 'Menyimpan...'
+                            : isTechnician
+                            ? 'Kirim Catatan Titipan Tunai'
+                            : 'Konfirmasi & Terbitkan Kuitansi'}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                );
+              })()}
             </form>
           </div>
         </div>

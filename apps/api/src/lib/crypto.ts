@@ -29,8 +29,9 @@ export function decryptSensitive(encryptedText: string): string {
 }
 
 export function maskNik(nik: string | null | undefined): string {
-  if (!nik || nik.length < 16) return '****************';
-  // e.g. 3201************12
-  return `${nik.slice(0, 4)}********${nik.slice(-4)}`;
+  if (!nik || nik.length < 14) return '****************';
+  // e.g. 3201********1234
+  const hiddenCount = Math.max(4, nik.length - 8);
+  return `${nik.slice(0, 4)}${'*'.repeat(hiddenCount)}${nik.slice(-4)}`;
 }
 

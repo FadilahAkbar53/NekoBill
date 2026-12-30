@@ -89,7 +89,7 @@ export const servicePackageSchema = z.object({
 export const customerRegisterSchema = z.object({
   // A. Data diri
   fullName: z.string().min(3, 'Nama lengkap minimal 3 karakter'),
-  nik: z.string().regex(/^\d{16}$/, 'NIK harus 16 digit').optional().or(z.literal('')),
+  nik: z.string().regex(/^\d{14,16}$/, 'NIK harus 14–16 digit').optional().or(z.literal('')),
   email: z.string().email('Format email tidak valid').optional().or(z.literal('')),
   phone: z.string().min(9, 'Nomor WhatsApp minimal 9 digit'),
   altPhone: z.string().optional().or(z.literal('')),
@@ -188,7 +188,8 @@ export const cashierPaymentRecordSchema = z.object({
   accountHolder: z.string().optional().nullable(),
   paidAt: validDateString.default(() => new Date().toISOString()),
   notes: z.string().optional().nullable(),
-  proofUrl: safeHttpOrUploadUrl.optional().nullable()
+  proofUrl: safeHttpOrUploadUrl.optional().nullable(),
+  settlementMode: z.enum(['PARTIAL', 'DISCOUNT_FULL']).optional().default('PARTIAL')
 });
 
 export const customerPaymentReportSchema = z.object({

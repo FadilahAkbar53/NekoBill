@@ -1,7 +1,7 @@
 export type KtpFieldKey = 'nik' | 'fullName' | 'address' | 'rtRw' | 'village' | 'district';
 
 export const KTP_FIELD_LABELS: Record<KtpFieldKey, string> = {
-  nik: 'NIK (16 digit)',
+  nik: 'NIK (14–16 digit)',
   fullName: 'Nama Lengkap',
   address: 'Alamat',
   rtRw: 'RT / RW',
@@ -71,7 +71,7 @@ function fixDigitLookalikes(token: string): string {
 }
 
 function isValidIndonesianNik(nik: string): boolean {
-  if (!/^\d{16}$/.test(nik)) return false;
+  if (!/^\d{14,16}$/.test(nik)) return false;
   const prov = parseInt(nik.slice(0, 2), 10);
   if (!VALID_PROVINCE_CODES.has(prov)) return false;
   const day = parseInt(nik.slice(6, 8), 10);
@@ -186,7 +186,7 @@ export function parseIndonesianKtpText(
   const fields: KtpParsedData = {};
   const lowConfidenceSet = new Set<KtpFieldKey>();
 
-  // 1. NIK (exact 16 digits with valid Indonesian province/date structure + confidence gate)
+  // 1. NIK (14-16 digits with valid Indonesian province/date structure + confidence gate)
   for (const entry of normalizedLines) {
     if (/\bN[I1l|]K\b/i.test(entry.text)) {
       if (entry.confidence < MIN_NIK_LINE_CONFIDENCE) {
@@ -195,15 +195,18 @@ export function parseIndonesianKtpText(
       }
       const after = cleanAfterColon(entry.text).replace(/[^A-Za-z0-9]/g, '');
       const candidate = fixDigitLookalikes(after).replace(/\D/g, '');
-      if (candidate.length >= 16) {
-        for (let i = 0; i <= candidate.length - 16; i++) {
-          const slice = candidate.slice(i, i + 16);
-          if (isValidIndonesianNik(slice)) {
-            fields.nik = slice;
-            lowConfidenceSet.delete('nik');
-            break;
+      for (const len of [16, 15, 14]) {
+        if (candidate.length >= len) {
+          for (let i = 0; i <= candidate.length - len; i++) {
+            const slice = candidate.slice(i, i + len);
+            if (isValidIndonesianNik(slice)) {
+              fields.nik = slice;
+              lowConfidenceSet.delete('nik');
+              break;
+            }
           }
         }
+        if (fields.nik) break;
       }
       if (fields.nik) break;
     }
@@ -211,7 +214,7 @@ export function parseIndonesianKtpText(
   if (!fields.nik && !lowConfidenceSet.has('nik')) {
     for (const entry of normalizedLines) {
       if (entry.confidence < MIN_NIK_LINE_CONFIDENCE) continue;
-      const rawDigitsMatches = entry.text.match(/\b\d{16}\b/g) || [];
+      const rawDigitsMatches = entry.text.match(/\b\d{14,16}\b/g) || [];
       for (const m of rawDigitsMatches) {
         if (isValidIndonesianNik(m)) {
           fields.nik = m;

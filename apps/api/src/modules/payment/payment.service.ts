@@ -688,39 +688,86 @@ export class PaymentService {
       let remainingPaymentPool = input.amount;
       const paidInvoiceIds: string[] = [];
 
+      // Validate special settlement (Bayar Khusus & Lunas): requires explicit reason
+      const isDiscountFull = input.settlementMode === 'DISCOUNT_FULL';
+      if (isDiscountFull) {
+        const totalRemainingBefore = freshInvoices.reduce((s, inv) => s + Number(inv.remainingAmount || 0), 0);
+        if (input.amount < totalRemainingBefore && (!input.notes || input.notes.trim().length < 5)) {
+          const err: any = new Error(
+            'Catatan/alasan wajib diisi (minimal 5 karakter) untuk konfirmasi Bayar Khusus & Lunas.'
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+      }
+
+      const waivedDiscounts: Array<{ invoiceId: string; invoiceNumber: string; amount: number }> = [];
+      let totalDiscountWaived = 0;
+
       for (const inv of freshInvoices) {
-        if (remainingPaymentPool <= 0) break;
+        if (remainingPaymentPool <= 0 && !isDiscountFull) break;
 
         const needed = inv.remainingAmount;
-        const allocationAmount = Math.min(needed, remainingPaymentPool);
+        const allocationAmount = remainingPaymentPool > 0 ? Math.min(needed, remainingPaymentPool) : 0;
 
-        await tx.paymentAllocation.create({
-          data: {
-            paymentId: payment.id,
-            invoiceId: inv.id,
-            amount: allocationAmount
-          }
-        });
-
-        const newPaidAmount = inv.paidAmount + allocationAmount;
-        const newRemainingAmount = Math.max(0, inv.totalAmount - newPaidAmount);
-        const newStatus =
-          newRemainingAmount === 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
-
-        await tx.invoice.update({
-          where: { id: inv.id },
-          data: {
-            paidAmount: newPaidAmount,
-            remainingAmount: newRemainingAmount,
-            status: newStatus
-          }
-        });
-
-        if (newStatus === InvoiceStatus.PAID) {
-          paidInvoiceIds.push(inv.id);
+        if (allocationAmount > 0) {
+          await tx.paymentAllocation.create({
+            data: {
+              paymentId: payment.id,
+              invoiceId: inv.id,
+              amount: allocationAmount
+            }
+          });
         }
 
-        remainingPaymentPool -= allocationAmount;
+        const newPaidAmount = inv.paidAmount + allocationAmount;
+        const rawRemaining = Math.max(0, inv.totalAmount - newPaidAmount);
+
+        if (isDiscountFull && rawRemaining > 0) {
+          // Record the unpaid shortfall as an audited discount so real cash received stays accurate
+          const waived = rawRemaining;
+          const settlementTag = `[Lunas Khusus: Potongan Rp ${waived.toLocaleString('id-ID')} — ${(input.notes || '').trim()}]`;
+          const updatedNotes = inv.notes ? `${inv.notes}\n${settlementTag}` : settlementTag;
+
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              discount: inv.discount + waived,
+              totalAmount: Math.max(0, inv.totalAmount - waived),
+              paidAmount: newPaidAmount,
+              remainingAmount: 0,
+              status: InvoiceStatus.PAID,
+              notes: updatedNotes
+            }
+          });
+
+          waivedDiscounts.push({
+            invoiceId: inv.id,
+            invoiceNumber: inv.invoiceNumber,
+            amount: waived
+          });
+          totalDiscountWaived += waived;
+          paidInvoiceIds.push(inv.id);
+        } else {
+          const newRemainingAmount = rawRemaining;
+          const newStatus =
+            newRemainingAmount === 0 ? InvoiceStatus.PAID : InvoiceStatus.PARTIALLY_PAID;
+
+          await tx.invoice.update({
+            where: { id: inv.id },
+            data: {
+              paidAmount: newPaidAmount,
+              remainingAmount: newRemainingAmount,
+              status: newStatus
+            }
+          });
+
+          if (newStatus === InvoiceStatus.PAID) {
+            paidInvoiceIds.push(inv.id);
+          }
+        }
+
+        remainingPaymentPool = Math.max(0, remainingPaymentPool - allocationAmount);
       }
 
       await this.autoCloseDuplicatePendingPayments(
@@ -785,8 +832,17 @@ export class PaymentService {
           paymentId: payment.id,
           action: AuditAction.CREATE,
           actorUserId: cashierUserId,
-          notes: `Pembayaran kasir dicatat: Rp ${input.amount.toLocaleString('id-ID')}`,
-          newState: JSON.stringify({ status: PaymentStatus.CONFIRMED, amount: input.amount })
+          notes:
+            totalDiscountWaived > 0
+              ? `Pembayaran khusus & lunas: diterima Rp ${input.amount.toLocaleString('id-ID')}, potongan/diskon Rp ${totalDiscountWaived.toLocaleString('id-ID')} (${(input.notes || '').trim()})`
+              : `Pembayaran kasir dicatat: Rp ${input.amount.toLocaleString('id-ID')}`,
+          newState: JSON.stringify({
+            status: PaymentStatus.CONFIRMED,
+            amount: input.amount,
+            settlementMode: totalDiscountWaived > 0 ? 'DISCOUNT_FULL' : 'PARTIAL',
+            totalDiscountWaived,
+            waivedDiscounts
+          })
         }
       });
 
@@ -798,9 +854,13 @@ export class PaymentService {
           entity: 'PAYMENT',
           entityId: payment.id,
           details: JSON.stringify({
-            action: 'CASHIER_PAYMENT_RECORDED',
+            action: totalDiscountWaived > 0 ? 'CASHIER_SPECIAL_FULL_SETTLEMENT' : 'CASHIER_PAYMENT_RECORDED',
             receiptNumber: payment.receiptNumber,
             amount: input.amount,
+            settlementMode: totalDiscountWaived > 0 ? 'DISCOUNT_FULL' : 'PARTIAL',
+            totalDiscountWaived,
+            waivedDiscounts,
+            reason: input.notes || null,
             methodType: input.methodType,
             methodName: input.methodName,
             invoiceNumbers: invoices.map((i) => i.invoiceNumber)
@@ -887,9 +947,42 @@ export class PaymentService {
         throw err;
       }
 
-      // 1. Recompute each invoice total from remaining valid CONFIRMED payments
-      for (const alloc of payment.allocations) {
-        const inv = alloc.invoice;
+      // 1. Check if this payment included any special-settlement waived discounts so void restores them cleanly
+      const createEvent = await tx.paymentEvent.findFirst({
+        where: { tenantId, paymentId: payment.id, action: AuditAction.CREATE },
+        orderBy: { createdAt: 'asc' }
+      });
+      const restoredDiscountByInvoice: Record<string, number> = {};
+      if (createEvent?.newState) {
+        try {
+          const parsed = JSON.parse(createEvent.newState);
+          if (Array.isArray(parsed?.waivedDiscounts)) {
+            for (const wd of parsed.waivedDiscounts) {
+              if (wd?.invoiceId && Number(wd?.amount) > 0) {
+                restoredDiscountByInvoice[wd.invoiceId] =
+                  (restoredDiscountByInvoice[wd.invoiceId] || 0) + Number(wd.amount);
+              }
+            }
+          }
+        } catch {
+          // ignore malformed event state
+        }
+      }
+
+      // 2. Recompute each invoice total from remaining valid CONFIRMED payments
+      const affectedInvoiceIds = new Set<string>([
+        ...payment.allocations.map((a) => a.invoiceId),
+        ...Object.keys(restoredDiscountByInvoice)
+      ]);
+
+      for (const invoiceId of affectedInvoiceIds) {
+        const inv = await tx.invoice.findUnique({ where: { id: invoiceId, tenantId } });
+        if (!inv) continue;
+
+        const restoredAmt = restoredDiscountByInvoice[inv.id] || 0;
+        const effectiveTotal = inv.totalAmount + restoredAmt;
+        const effectiveDiscount = Math.max(0, inv.discount - restoredAmt);
+
         const remainingConfirmedAgg = await tx.paymentAllocation.aggregate({
           where: {
             invoiceId: inv.id,
@@ -903,8 +996,8 @@ export class PaymentService {
         });
 
         const rawConfirmedPaid = remainingConfirmedAgg._sum.amount || 0;
-        const newPaidAmount = Math.min(inv.totalAmount, rawConfirmedPaid);
-        const newRemainingAmount = Math.max(0, inv.totalAmount - newPaidAmount);
+        const newPaidAmount = Math.min(effectiveTotal, rawConfirmedPaid);
+        const newRemainingAmount = Math.max(0, effectiveTotal - newPaidAmount);
         const isPastDue = toUtcDateMidnight(inv.dueDate) < todayUtc;
         const newStatus =
           inv.status === InvoiceStatus.VOID
@@ -920,6 +1013,8 @@ export class PaymentService {
         await tx.invoice.update({
           where: { id: inv.id },
           data: {
+            discount: effectiveDiscount,
+            totalAmount: effectiveTotal,
             paidAmount: newPaidAmount,
             remainingAmount: newRemainingAmount,
             status: newStatus

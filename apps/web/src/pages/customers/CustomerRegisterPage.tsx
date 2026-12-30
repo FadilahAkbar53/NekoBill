@@ -220,6 +220,13 @@ export const CustomerRegisterPage: React.FC = () => {
     e.preventDefault();
     setErrorMessage(null);
 
+    if (formData.nik && (formData.nik.length < 14 || formData.nik.length > 16)) {
+      setErrorMessage(
+        `NIK KTP harus 14–16 digit (saat ini ${formData.nik.length} digit), atau kosongkan jika belum ada.`
+      );
+      return;
+    }
+
     if (!formData.packageId) {
       setErrorMessage('Pilih paket layanan internet terlebih dahulu');
       return;
@@ -440,20 +447,30 @@ export const CustomerRegisterPage: React.FC = () => {
 
             <div>
               <label className="block font-bold text-neutral-900 dark:text-neutral-200 mb-1">
-                NIK KTP (16 Digit) <span className="text-neutral-600 dark:text-neutral-400 font-normal">(Disimpan Terenkripsi)</span>
+                NIK KTP (14–16 Digit) <span className="text-neutral-600 dark:text-neutral-400 font-normal">(Disimpan Terenkripsi)</span>
               </label>
               <input
                 type="text"
                 maxLength={16}
                 name="reg_nik"
                 autoComplete="off"
-                placeholder="Hanya 16 digit angka (opsional)"
+                placeholder="14–16 digit angka (opsional)"
                 value={formData.nik}
                 onChange={(e) => handleNikChange(e.target.value)}
                 className="w-full px-3.5 py-2.5 bg-neutral-50 dark:bg-[#141414] border border-neutral-200 dark:border-neutral-700 rounded-xl text-xs font-mono focus:ring-2 focus:ring-[#FC4C13]/25 focus:border-[#FC4C13] text-neutral-950 dark:text-neutral-100"
               />
-              <span className="text-[10px] text-neutral-600 dark:text-neutral-400 mt-1 block">
-                {formData.nik ? `${formData.nik.length}/16 digit` : 'Hanya angka, maksimal 16 digit'}
+              <span
+                className={`text-[10px] mt-1 block ${
+                  formData.nik && (formData.nik.length < 14 || formData.nik.length > 16)
+                    ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                    : 'text-neutral-600 dark:text-neutral-400'
+                }`}
+              >
+                {formData.nik
+                  ? formData.nik.length >= 14 && formData.nik.length <= 16
+                    ? `${formData.nik.length}/16 digit (Valid)`
+                    : `${formData.nik.length}/16 digit — NIK harus 14–16 digit atau kosongkan`
+                  : 'Hanya angka, 14–16 digit (maksimal 16)'}
               </span>
             </div>
 
