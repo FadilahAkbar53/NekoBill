@@ -94,6 +94,7 @@ export const customerRegisterSchema = z.object({
   phone: z.string().min(9, 'Nomor WhatsApp minimal 9 digit'),
   altPhone: z.string().optional().or(z.literal('')),
   ktpAddress: z.string().optional().or(z.literal('')),
+  ktpImageUrl: z.string().max(1000).optional().or(z.literal('')).nullable(),
 
   // B. Alamat Pemasangan
   installationAddress: z.string().min(5, 'Alamat pemasangan minimal 5 karakter'),

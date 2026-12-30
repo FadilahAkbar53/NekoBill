@@ -14,6 +14,7 @@ import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 let hasEnsuredTerminatedAtColumn = false;
+let hasEnsuredKtpImageUrlColumn = false;
 
 async function ensureTerminatedAtColumn() {
   if (hasEnsuredTerminatedAtColumn) return;
@@ -25,6 +26,31 @@ async function ensureTerminatedAtColumn() {
   } catch {
     // non-fatal
   }
+}
+
+async function ensureKtpImageUrlColumn() {
+  if (hasEnsuredKtpImageUrlColumn) return;
+  try {
+    await prisma.$executeRawUnsafe(
+      `ALTER TABLE customers ADD COLUMN IF NOT EXISTS ktp_image_url TEXT;`
+    );
+    hasEnsuredKtpImageUrlColumn = true;
+  } catch {
+    // non-fatal
+  }
+}
+
+function sanitizeSafeMediaUrl(url?: string | null): string | null {
+  const raw = String(url || '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('/uploads/') && !raw.includes('..')) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return raw;
+  } catch {
+    // invalid url
+  }
+  return null;
 }
 
 export class CustomerService {
@@ -223,7 +249,13 @@ export class CustomerService {
     const passwordHash = await bcrypt.hash(rawPortalPassword, 10);
     const hasCustomPassword = Boolean(input.portalPassword && input.portalPassword.trim().length > 0);
 
-    // 6. Execute atomic transaction
+    // 6. Ensure additive ktp_image_url column exists BEFORE entering the transaction (avoids DDL lock inside tx)
+    const safeKtpUrl = sanitizeSafeMediaUrl(input.ktpImageUrl);
+    if (safeKtpUrl) {
+      await ensureKtpImageUrlColumn();
+    }
+
+    // 7. Execute atomic transaction
     const isTechnicianCreator =
       creatorMeta?.role === UserRoleType.STAFF && creatorMeta?.subRole === StaffSubRole.TECHNICIAN;
     // Enforce server-side: customers registered by TECHNICIAN MUST start as WAITING_CONFIRMATION
@@ -279,6 +311,16 @@ export class CustomerService {
       // Validate package eligibility for selected ODP region (if region-scoped)
       if (input.odpPortId) {
         await this.assertPackageAllowedForPortRegion(tx, tenantId, servicePkg.id, input.odpPortId);
+      }
+
+      // Persist optional KTP image URL (column ensured before transaction)
+      if (safeKtpUrl) {
+        await tx.$executeRawUnsafe(
+          `UPDATE customers SET ktp_image_url = $1 WHERE id = $2 AND "tenantId" = $3;`,
+          safeKtpUrl,
+          customer.id,
+          tenantId
+        );
       }
 
       // Create CustomerService
@@ -600,9 +642,17 @@ export class CustomerService {
     if (!customer) throw httpError('Pelanggan tidak ditemukan', 404);
 
     const rawNik = customer.nikEncrypted ? decryptSensitive(customer.nikEncrypted) : null;
+    await ensureKtpImageUrlColumn();
+    const ktpRows = await prisma.$queryRawUnsafe<Array<{ ktp_image_url: string | null }>>(
+      `SELECT ktp_image_url FROM customers WHERE id = $1 AND "tenantId" = $2 LIMIT 1;`,
+      customer.id,
+      tenantId
+    ).catch(() => []);
+    const ktpImageUrl = ktpRows?.[0]?.ktp_image_url || null;
 
     return {
       ...customer,
+      ktpImageUrl,
       services: customer.services.map((s) => ({
         ...s,
         pppoePasswordEncrypted: undefined,

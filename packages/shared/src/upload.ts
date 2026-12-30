@@ -4,7 +4,8 @@ export type UploadCategoryKey =
   | 'TENANT_LOGO'
   | 'PAYMENT_METHOD_QRIS'
   | 'PACKAGE_QRIS'
-  | 'TICKET_ATTACHMENT';
+  | 'TICKET_ATTACHMENT'
+  | 'CUSTOMER_KTP';
 
 export interface UploadCategoryRule {
   label: string;
@@ -80,6 +81,15 @@ export const UPLOAD_RULES: Record<UploadCategoryKey, UploadCategoryRule> = {
     maxSizeLabel: '5 MB',
     acceptAttr: PROOF_ACCEPT,
     hintText: 'Format: JPG, PNG, WEBP, PDF · Maks. 5 MB'
+  },
+  CUSTOMER_KTP: {
+    label: 'Foto KTP Pelanggan',
+    allowedMimes: IMAGE_MIMES,
+    allowedExtensions: IMAGE_EXTS,
+    maxSizeBytes: 3 * MB,
+    maxSizeLabel: '3 MB',
+    acceptAttr: IMAGE_ACCEPT,
+    hintText: 'Format: JPG, PNG, WEBP · Maks. 3 MB'
   }
 };
 

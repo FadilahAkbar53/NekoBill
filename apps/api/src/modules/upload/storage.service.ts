@@ -12,6 +12,7 @@ export type UploadCategory =
   | 'PAYMENT_METHOD_QRIS'
   | 'PACKAGE_QRIS'
   | 'TICKET_ATTACHMENT'
+  | 'CUSTOMER_KTP'
   | 'GENERAL';
 
 export interface UploadContextInput {
@@ -53,7 +54,8 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
 const SENSITIVE_UPLOAD_CATEGORIES: UploadCategory[] = [
   'CUSTOMER_PAYMENT_PROOF',
   'SAAS_PAYMENT_PROOF',
-  'TICKET_ATTACHMENT'
+  'TICKET_ATTACHMENT',
+  'CUSTOMER_KTP'
 ];
 
 export function isSensitiveUploadCategory(category: UploadCategory): boolean {
@@ -116,6 +118,7 @@ function normalizeCategory(raw?: string, isCustomerActor?: boolean): UploadCateg
     'PAYMENT_METHOD_QRIS',
     'PACKAGE_QRIS',
     'TICKET_ATTACHMENT',
+    'CUSTOMER_KTP',
     'GENERAL'
   ];
   if (valid.includes(upper as UploadCategory)) {
@@ -349,6 +352,10 @@ export class StorageService {
     } else if (category === 'TENANT_LOGO') {
       categorySegment = 'profil-isp/logo';
       segments.push('profil-isp', 'logo');
+    } else if (category === 'CUSTOMER_KTP') {
+      categorySegment = 'dokumen-ktp';
+      segments.push('dokumen-ktp');
+      tags.push('ktp', 'dokumen-sensitif');
     } else if (category === 'PAYMENT_METHOD_QRIS' || category === 'PACKAGE_QRIS') {
       // Exact tree requested:
       // SuperAdmin: nekobill/superadmin/metodePembayaran
@@ -432,6 +439,13 @@ export class StorageService {
     } else if (category === 'TENANT_LOGO') {
       publicIdName = `logo_${metadata.tenantCode}_${dateWib}_${timeWib}-${rand}`;
       displayName = `Logo_${metadata.tenantName}_${dateWib}`;
+    } else if (category === 'CUSTOMER_KTP') {
+      // Exact format requested: <nama ISP>_<nama pendaftar>_<tanggal upload>
+      const rawApplicantName = (ctx.itemName || metadata.customerName || 'pendaftar').trim();
+      const ispSlug = slugifySegment(metadata.tenantName, metadata.tenantCode, 40);
+      const applicantSlug = slugifySegment(rawApplicantName, 'pendaftar', 48);
+      publicIdName = `${ispSlug}_${applicantSlug}_${dateWib}`;
+      displayName = `${metadata.tenantName}_${rawApplicantName}_${dateWib}`;
     } else if (category === 'PAYMENT_METHOD_QRIS') {
       const methodSlug = ctx.itemName ? `_${slugifySegment(ctx.itemName, '', 30)}` : '';
       publicIdName = `qris-statis_${metadata.tenantCode}${methodSlug}_${dateWib}_${timeWib}-${rand}`;
@@ -492,13 +506,22 @@ export class StorageService {
       };
     }
 
-    // Local disk fallback: isolate sensitive proofs/tickets from public assets
+    // Local disk fallback: isolate sensitive proofs/tickets/KTP from public assets
     const visibilityScope = isSensitiveUploadCategory(category) ? 'private' : 'public';
     const targetDir = path.resolve(config.uploadDir, visibilityScope, ...segments);
     fs.mkdirSync(targetDir, { recursive: true });
 
-    const savedFilename = `${publicIdName}${ext}`;
-    const fullDiskPath = path.join(targetDir, savedFilename);
+    let savedFilename = `${publicIdName}${ext}`;
+    let fullDiskPath = path.join(targetDir, savedFilename);
+    // Avoid silently overwriting an existing KTP uploaded on the same day with identical name
+    if (category === 'CUSTOMER_KTP' && fs.existsSync(fullDiskPath)) {
+      let counter = 2;
+      while (fs.existsSync(path.join(targetDir, `${publicIdName}-${counter}${ext}`))) {
+        counter++;
+      }
+      savedFilename = `${publicIdName}-${counter}${ext}`;
+      fullDiskPath = path.join(targetDir, savedFilename);
+    }
     fs.writeFileSync(fullDiskPath, file.buffer);
 
     return {

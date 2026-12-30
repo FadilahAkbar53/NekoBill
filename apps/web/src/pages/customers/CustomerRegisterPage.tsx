@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { ServiceType, CustomerStatus } from '@isp/shared';
 import { useAuth } from '../../contexts/AuthContext';
+import { KtpCaptureUpload } from '../../components/customers/KtpCaptureUpload';
+import { composeFullKtpAddress, type KtpParsedData } from '../../lib/ktpOcr';
 
 export const CustomerRegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -121,6 +123,52 @@ export const CustomerRegisterPage: React.FC = () => {
   const [duplicateWarnings, setDuplicateWarnings] = useState<string[]>([]);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<any | null>(null);
+  const [ktpFile, setKtpFile] = useState<File | null>(null);
+  const [uploadedKtp, setUploadedKtp] = useState<{ file: File; name: string; url: string } | null>(null);
+  const [isUploadingKtp, setIsUploadingKtp] = useState(false);
+
+  const formatApiErrorMessage = (err: any, fallback: string) => {
+    const data = err?.response?.data;
+    if (Array.isArray(data?.errors) && data.errors.length > 0) {
+      const details = data.errors
+        .map((e: any) => (e.field ? `${e.field}: ${e.message}` : e.message))
+        .join(' • ');
+      return `${data.message || fallback} (${details})`;
+    }
+    return data?.message || err?.message || fallback;
+  };
+
+  const handleOcrDetected = (detected: KtpParsedData) => {
+    setFormData((prev) => {
+      const nextRtRw = prev.rtRw.trim() ? prev.rtRw : detected.rtRw || prev.rtRw;
+      const nextVillage = prev.village.trim() ? prev.village : detected.village || prev.village;
+      const nextDistrict = prev.district.trim() ? prev.district : detected.district || prev.district;
+
+      // Alamat Lengkap menggabungkan hanya bagian yang benar-benar terdeteksi:
+      // (alamat, RT/RW, Kel/Desa, Kecamatan)
+      const combinedAddress =
+        detected.fullAddress ||
+        composeFullKtpAddress({
+          address: detected.address,
+          rtRw: detected.rtRw,
+          village: detected.village,
+          district: detected.district
+        });
+
+      return {
+        ...prev,
+        fullName: prev.fullName.trim() ? prev.fullName : detected.fullName || prev.fullName,
+        nik: prev.nik.trim() ? prev.nik : detected.nik || prev.nik,
+        ktpAddress: prev.ktpAddress.trim() ? prev.ktpAddress : combinedAddress || prev.ktpAddress,
+        installationAddress: prev.installationAddress.trim()
+          ? prev.installationAddress
+          : combinedAddress || prev.installationAddress,
+        rtRw: nextRtRw,
+        village: nextVillage,
+        district: nextDistrict
+      };
+    });
+  };
 
   // Phone sanitizer: allows only digits and leading '+'
   const handlePhoneChange = (val: string, field: 'phone' | 'altPhone') => {
@@ -164,11 +212,11 @@ export const CustomerRegisterPage: React.FC = () => {
       setSuccessInfo(res.data);
     },
     onError: (err: any) => {
-      setErrorMessage(err.response?.data?.message || err.message || 'Pendaftaran gagal');
+      setErrorMessage(formatApiErrorMessage(err, 'Pendaftaran gagal'));
     }
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
@@ -192,11 +240,41 @@ export const CustomerRegisterPage: React.FC = () => {
       return;
     }
 
+    let ktpImageUrl: string | undefined;
+    if (ktpFile) {
+      const trimmedApplicant = formData.fullName.trim();
+      if (uploadedKtp && uploadedKtp.file === ktpFile && uploadedKtp.name === trimmedApplicant) {
+        ktpImageUrl = uploadedKtp.url;
+      } else {
+        try {
+          setIsUploadingKtp(true);
+          const fd = new FormData();
+          fd.append('file', ktpFile);
+          fd.append('category', 'CUSTOMER_KTP');
+          // Ensures filename format: <nama ISP>_<nama pendaftar>_<tanggal upload>
+          fd.append('itemName', trimmedApplicant);
+          const upRes = await api.post('/upload', fd, {
+            headers: { 'Content-Type': 'multipart/form-data' }
+          });
+          ktpImageUrl = upRes.data?.data?.url;
+          if (ktpImageUrl) {
+            setUploadedKtp({ file: ktpFile, name: trimmedApplicant, url: ktpImageUrl });
+          }
+        } catch (err: any) {
+          setErrorMessage(formatApiErrorMessage(err, 'Gagal mengunggah foto KTP'));
+          return;
+        } finally {
+          setIsUploadingKtp(false);
+        }
+      }
+    }
+
     registerMutation.mutate({
       ...formData,
       initialStatus: isTechnician ? CustomerStatus.WAITING_CONFIRMATION : formData.initialStatus,
       nik: formData.nik || undefined,
       email: formData.email || undefined,
+      ktpImageUrl: ktpImageUrl || undefined,
       pppoeUsername: formData.pppoeUsername.trim() || undefined,
       pppoePassword: formData.pppoePassword || undefined,
       odpPortId: portAssignmentMode === 'now' && formData.odpPortId ? formData.odpPortId : undefined
@@ -256,6 +334,8 @@ export const CustomerRegisterPage: React.FC = () => {
               });
               setPortAssignmentMode('later');
               setSelectedOdpId('');
+              setKtpFile(null);
+              setUploadedKtp(null);
             }}
             className="flex-1 py-2.5 bg-neutral-100 dark:bg-[#262626] hover:bg-neutral-200 dark:hover:bg-[#303030] text-neutral-900 dark:text-neutral-200 text-xs font-semibold rounded-xl"
           >
@@ -321,6 +401,25 @@ export const CustomerRegisterPage: React.FC = () => {
             <User className="h-4 w-4 text-[#FC4C13]" />
             <h3 className="font-bold text-neutral-950 dark:text-neutral-100 text-sm">A. Data Diri Pemohon</h3>
           </div>
+
+          <KtpCaptureUpload
+            ispName={staffUser?.tenant?.name || staffUser?.tenant?.code || 'isp'}
+            applicantName={formData.fullName}
+            existingValues={{
+              nik: formData.nik,
+              fullName: formData.fullName,
+              address: formData.installationAddress,
+              rtRw: formData.rtRw,
+              village: formData.village,
+              district: formData.district
+            }}
+            selectedFile={ktpFile}
+            onFileChange={(f) => {
+              setKtpFile(f);
+              setUploadedKtp(null);
+            }}
+            onOcrDetected={handleOcrDetected}
+          />
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div>
@@ -1193,6 +1292,14 @@ export const CustomerRegisterPage: React.FC = () => {
           </div>
         </div>
 
+        {/* Inline Error Message right above Submit so user always sees exact 400 validation reason */}
+        {errorMessage && (
+          <div className="p-3 bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 rounded-xl text-xs flex items-start gap-2">
+            <AlertTriangle className="h-4 w-4 flex-shrink-0 mt-0.5" />
+            <span className="break-words">{errorMessage}</span>
+          </div>
+        )}
+
         {/* Action Buttons */}
         <div className="flex justify-end gap-3 pt-2">
           <button
@@ -1204,10 +1311,14 @@ export const CustomerRegisterPage: React.FC = () => {
           </button>
           <button
             type="submit"
-            disabled={registerMutation.isPending}
+            disabled={registerMutation.isPending || isUploadingKtp}
             className="px-6 py-2.5 bg-[#FC4C13] hover:bg-[#e0400d] text-white font-medium rounded-lg text-xs transition-colors disabled:opacity-50"
           >
-            {registerMutation.isPending ? 'Mendaftarkan...' : 'Simpan & Daftarkan Pelanggan'}
+            {isUploadingKtp
+              ? 'Mengunggah Foto KTP...'
+              : registerMutation.isPending
+              ? 'Mendaftarkan...'
+              : 'Simpan & Daftarkan Pelanggan'}
           </button>
         </div>
       </form>
