@@ -28,15 +28,33 @@ async function ensureTerminatedAtColumn() {
   }
 }
 
-async function ensureKtpImageUrlColumn() {
-  if (hasEnsuredKtpImageUrlColumn) return;
+async function ensureKtpImageUrlColumn(): Promise<boolean> {
+  if (hasEnsuredKtpImageUrlColumn) return true;
   try {
+    const existing = await prisma.$queryRawUnsafe<Array<{ column_name: string }>>(
+      `SELECT column_name
+         FROM information_schema.columns
+        WHERE table_schema = current_schema()
+          AND table_name = 'customers'
+          AND column_name = 'ktp_image_url'
+        LIMIT 1;`
+    );
+    if (existing && existing.length > 0) {
+      hasEnsuredKtpImageUrlColumn = true;
+      return true;
+    }
+
     await prisma.$executeRawUnsafe(
       `ALTER TABLE customers ADD COLUMN IF NOT EXISTS ktp_image_url TEXT;`
     );
     hasEnsuredKtpImageUrlColumn = true;
-  } catch {
-    // non-fatal
+    return true;
+  } catch (err: any) {
+    console.error(
+      '[CustomerService] Unable to ensure customers.ktp_image_url column (run manually as DB owner: ALTER TABLE customers ADD COLUMN IF NOT EXISTS ktp_image_url TEXT;):',
+      err?.message || err
+    );
+    return false;
   }
 }
 
@@ -251,9 +269,7 @@ export class CustomerService {
 
     // 6. Ensure additive ktp_image_url column exists BEFORE entering the transaction (avoids DDL lock inside tx)
     const safeKtpUrl = sanitizeSafeMediaUrl(input.ktpImageUrl);
-    if (safeKtpUrl) {
-      await ensureKtpImageUrlColumn();
-    }
+    const canPersistKtpUrl = safeKtpUrl ? await ensureKtpImageUrlColumn() : false;
 
     // 7. Execute atomic transaction
     const isTechnicianCreator =
@@ -313,8 +329,8 @@ export class CustomerService {
         await this.assertPackageAllowedForPortRegion(tx, tenantId, servicePkg.id, input.odpPortId);
       }
 
-      // Persist optional KTP image URL (column ensured before transaction)
-      if (safeKtpUrl) {
+      // Persist optional KTP image URL only when column is confirmed available
+      if (safeKtpUrl && canPersistKtpUrl) {
         await tx.$executeRawUnsafe(
           `UPDATE customers SET ktp_image_url = $1 WHERE id = $2 AND "tenantId" = $3;`,
           safeKtpUrl,
@@ -642,12 +658,14 @@ export class CustomerService {
     if (!customer) throw httpError('Pelanggan tidak ditemukan', 404);
 
     const rawNik = customer.nikEncrypted ? decryptSensitive(customer.nikEncrypted) : null;
-    await ensureKtpImageUrlColumn();
-    const ktpRows = await prisma.$queryRawUnsafe<Array<{ ktp_image_url: string | null }>>(
-      `SELECT ktp_image_url FROM customers WHERE id = $1 AND "tenantId" = $2 LIMIT 1;`,
-      customer.id,
-      tenantId
-    ).catch(() => []);
+    const hasKtpCol = await ensureKtpImageUrlColumn();
+    const ktpRows = hasKtpCol
+      ? await prisma.$queryRawUnsafe<Array<{ ktp_image_url: string | null }>>(
+          `SELECT ktp_image_url FROM customers WHERE id = $1 AND "tenantId" = $2 LIMIT 1;`,
+          customer.id,
+          tenantId
+        ).catch(() => [])
+      : [];
     const ktpImageUrl = ktpRows?.[0]?.ktp_image_url || null;
 
     return {
