@@ -11,6 +11,7 @@ import {
   FileText
 } from 'lucide-react';
 import { formatRupiah, formatDateIndo, terbilang } from '../../lib/format';
+import { buildReceiptMessage, buildWaUrl } from '../../lib/whatsappTemplates';
 
 interface ReceiptPrintModalProps {
   payment: any;
@@ -33,28 +34,40 @@ export const ReceiptPrintModal: React.FC<ReceiptPrintModalProps> = ({ payment, o
   const isVoided = payment.isVoided;
 
   const handleShareWhatsApp = () => {
-    const phone = customer.phone ? customer.phone.replace(/[^0-9]/g, '') : '';
-    const cleanPhone = phone.startsWith('0') ? '62' + phone.slice(1) : phone;
+    const invoiceNumbers = allocations
+      .map((a: any) => a.invoice?.invoiceNumber)
+      .filter(Boolean);
+    const totalRemaining = allocations.reduce(
+      (sum: number, a: any) => sum + Number(a.invoice?.remainingAmount || 0),
+      0
+    );
+    const hasPartialInvoice = allocations.some(
+      (a: any) => a.invoice?.status === 'PARTIALLY_PAID' || Number(a.invoice?.remainingAmount || 0) > 0
+    );
+    const totalDiscount = allocations.reduce(
+      (sum: number, a: any) => sum + Number(a.invoice?.discount || 0),
+      0
+    );
 
-    const message = `Halo Bapak/Ibu *${customerName}* (${customerNumber}),%0A%0A` +
-      `Pembayaran tagihan internet Anda telah *TERKONFIRMASI LUNAS* ✅%0A` +
-      `---------------------------------------%0A` +
-      `🧾 *No. Kuitansi:* ${payment.receiptNumber}%0A` +
-      `🗓️ *Tanggal Bayar:* ${formatDateIndo(payment.paidAt, true)}%0A` +
-      `💵 *Jumlah Bayar:* ${formatRupiah(payment.amount)}%0A` +
-      `💳 *Metode:* ${payment.methodName} (${payment.methodType})%0A` +
-      (allocations.length > 0
-        ? `📄 *Alokasi Tagihan:* ${allocations.map((a: any) => a.invoice?.invoiceNumber).join(', ')}%0A`
-        : '') +
-      `---------------------------------------%0A` +
-      `Terima kasih telah melakukan pembayaran tepat waktu. Layanan internet Anda aktif! 🙏%0A` +
-      `_${tenant.name || 'Layanan ISP FTTH'}_`;
+    const message = buildReceiptMessage({
+      ispName: tenant.name,
+      customerName,
+      customerNumber,
+      receiptNumber: payment.receiptNumber,
+      paidAtLabel: formatDateIndo(payment.paidAt, true),
+      amount: Number(payment.amount || 0),
+      methodName: payment.methodName,
+      methodType: payment.methodType,
+      invoiceNumbers,
+      isVoided: Boolean(isVoided),
+      voidReason: payment.voidReason || null,
+      isPartial: !isVoided && hasPartialInvoice,
+      remainingAmount: totalRemaining,
+      discountAmount: !isVoided && !hasPartialInvoice && totalDiscount > 0 ? totalDiscount : 0,
+      specialReason: payment.notes || null
+    });
 
-    const waUrl = cleanPhone
-      ? `https://wa.me/${cleanPhone}?text=${message}`
-      : `https://wa.me/?text=${message}`;
-
-    window.open(waUrl, '_blank');
+    window.open(buildWaUrl(customer.phone, message), '_blank', 'noopener,noreferrer');
   };
 
   const handlePrint = () => {

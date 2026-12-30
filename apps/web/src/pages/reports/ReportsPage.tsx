@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { formatRupiah, formatDateIndo } from '../../lib/format';
+import { buildInvoiceReminderMessage, buildWaUrl } from '../../lib/whatsappTemplates';
 import { FinancialReportPrintModal } from '../../components/documents/FinancialReportPrintModal';
 import {
   Wallet,
@@ -269,21 +270,25 @@ export const ReportsPage: React.FC = () => {
     totalAmount?: number;
     dueDate?: string | null;
   }) => {
-    const phone = item.phone ? item.phone.replace(/[^0-9]/g, '') : '';
-    const cleanPhone = phone.startsWith('0') ? '62' + phone.slice(1) : phone;
     const nominal = item.remainingAmount && item.remainingAmount > 0 ? item.remainingAmount : item.totalAmount || 0;
 
-    const text =
-      `Halo Bapak/Ibu *${item.fullName}* (${item.customerNumber}),%0A%0A` +
-      `Kami dari *${tenantProfile?.name || 'Layanan Internet ISP'}* mengingatkan tagihan internet periode *${formatMonthLabelIndo(billingPeriod)}*:%0A` +
-      (item.invoiceNumber ? `📄 No. Tagihan: *${item.invoiceNumber}*%0A` : '') +
-      `📦 Paket: *${item.packageName || 'Internet FTTH'}*%0A` +
-      `💰 Tagihan: *${formatRupiah(nominal)}*%0A` +
-      (item.dueDate ? `⏰ Jatuh Tempo: *${formatDateIndo(item.dueDate)}*%0A` : '') +
-      `%0AMohon segera melakukan pembayaran agar koneksi tetap aktif. Terima kasih! 🙏`;
+    const text = buildInvoiceReminderMessage({
+      ispName: tenantProfile?.name,
+      customerName: item.fullName,
+      customerNumber: item.customerNumber,
+      invoiceNumber: item.invoiceNumber || null,
+      billingPeriod: formatMonthLabelIndo(billingPeriod),
+      packageName: item.packageName || 'Internet FTTH',
+      totalAmount: item.totalAmount,
+      remainingAmount: nominal,
+      dueDateLabel: item.dueDate ? formatDateIndo(item.dueDate) : null,
+      statusLabel:
+        item.remainingAmount && item.totalAmount && item.remainingAmount < item.totalAmount
+          ? 'Dibayar Sebagian'
+          : 'Belum Bayar'
+    });
 
-    const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${text}` : `https://wa.me/?text=${text}`;
-    window.open(waUrl, '_blank');
+    window.open(buildWaUrl(item.phone, text), '_blank', 'noopener,noreferrer');
   };
 
   const summary = financialData?.summary || {};

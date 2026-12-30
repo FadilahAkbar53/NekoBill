@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { buildInvoiceReminderMessage, buildWaUrl } from '../../lib/whatsappTemplates';
 import {
   Search,
   UserPlus,
@@ -1757,11 +1758,24 @@ export const CustomerListPage: React.FC = () => {
                       </div>
                       {totalArrears > 0 && waNumber && (
                         <a
-                          href={`https://wa.me/${waNumber}?text=${encodeURIComponent(
-                            `Halo ${c.fullName}, menginformasikan tagihan layanan internet Anda (ID: ${c.customerNumber}) sebesar Rp ${totalArrears.toLocaleString('id-ID')} belum terbayar. Mohon segera lakukan pembayaran agar layanan tetap lancar. Terima kasih.`
-                          )}`}
+                          href={buildWaUrl(
+                            c.phone,
+                            buildInvoiceReminderMessage({
+                              ispName: staffUser?.tenant?.name,
+                              customerName: c.fullName,
+                              customerNumber: c.customerNumber,
+                              invoiceNumbers: unpaidInvoices
+                                .map((inv: any) => inv.invoiceNumber)
+                                .filter(Boolean),
+                              packageName: c.services?.[0]?.package?.name || null,
+                              remainingAmount: totalArrears,
+                              statusLabel: unpaidInvoices.some((inv: any) => inv.status === 'OVERDUE')
+                                ? 'Jatuh Tempo'
+                                : 'Belum Bayar'
+                            })
+                          )}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold text-[11px] self-start sm:self-center"
                         >
                           <MessageCircle className="h-3 w-3" />

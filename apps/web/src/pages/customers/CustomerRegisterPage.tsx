@@ -18,12 +18,14 @@ import {
   Router,
   Lock,
   Eye,
-  EyeOff
+  EyeOff,
+  MessageCircle
 } from 'lucide-react';
 import { ServiceType, CustomerStatus } from '@isp/shared';
 import { useAuth } from '../../contexts/AuthContext';
 import { KtpCaptureUpload } from '../../components/customers/KtpCaptureUpload';
 import { composeFullKtpAddress, type KtpParsedData } from '../../lib/ktpOcr';
+import { buildWaUrl, buildWelcomeCustomerMessage } from '../../lib/whatsappTemplates';
 
 export const CustomerRegisterPage: React.FC = () => {
   const navigate = useNavigate();
@@ -307,6 +309,29 @@ export const CustomerRegisterPage: React.FC = () => {
         <p className="text-xs text-neutral-600 dark:text-neutral-400">
           Akun pelanggan telah terdaftar dalam sistem. Pelanggan dapat masuk ke portal menggunakan ID Pelanggan atau nomor telepon beserta password di atas.
         </p>
+        {successInfo.customer?.phone && (
+          <a
+            href={buildWaUrl(
+              successInfo.customer.phone,
+              buildWelcomeCustomerMessage({
+                ispName: staffUser?.tenant?.name,
+                customerName: successInfo.customer.fullName,
+                customerNumber: successInfo.customer.customerNumber,
+                packageName:
+                  (packagesData || []).find((p: any) => p.id === successInfo.customerService?.packageId)?.name ||
+                  null,
+                statusLabel: successInfo.customer.status,
+                portalPassword: successInfo.defaultPortalPassword || ''
+              })
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full py-2.5 px-4 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl inline-flex items-center justify-center gap-2 transition-colors"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>Kirim Detail Akun & Password via WhatsApp</span>
+          </a>
+        )}
         <div className="pt-2 flex gap-3">
           <button
             onClick={() => {

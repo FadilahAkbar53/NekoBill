@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { Link } from 'react-router-dom';
 import { StaffSubRole } from '@isp/shared';
 import { useAuth } from '../../contexts/AuthContext';
+import { buildInvoiceReminderMessage, buildWaUrl } from '../../lib/whatsappTemplates';
 import {
   CreditCard,
   UserPlus,
@@ -419,11 +420,27 @@ export const DashboardPage: React.FC = () => {
               <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                 {data?.criticalInvoices && data.criticalInvoices.length > 0 ? (
                   data.criticalInvoices.map((inv: any) => {
-                    const custName = inv.customer?.fullName || inv.customerNameSnap || 'Pelanggan Dihapus';
+                    const custName = inv.customer?.fullName || inv.customerNameSnap || 'Pelanggan';
+                    const custNumber = inv.customer?.customerNumber || inv.customerNumberSnap || '';
                     const custPhone = inv.customer?.phone || inv.customerPhoneSnap || '';
                     const waNumber = sanitizeWhatsAppNumber(custPhone);
-                    const waMessage = `Halo Bpk/Ibu ${custName}, kami dari PT Neko Fiber Solusindo menginformasikan tagihan internet Anda no. ${inv.invoiceNumber} sebesar ${formatRupiah(inv.remainingAmount)} jatuh tempo pada ${new Date(inv.dueDate).toLocaleDateString('id-ID')}. Mohon untuk melakukan pembayaran agar layanan internet tetap aktif. Terima kasih.`;
-                    const waUrl = `https://wa.me/${waNumber}?text=${encodeURIComponent(waMessage)}`;
+                    const waMessage = buildInvoiceReminderMessage({
+                      ispName: staffUser?.tenant?.name,
+                      customerName: custName,
+                      customerNumber: custNumber,
+                      invoiceNumber: inv.invoiceNumber,
+                      billingPeriod: inv.billingPeriod || null,
+                      packageName: inv.packageNameSnap || null,
+                      totalAmount: inv.totalAmount,
+                      remainingAmount: inv.remainingAmount,
+                      dueDateLabel: new Date(inv.dueDate).toLocaleDateString('id-ID', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric'
+                      }),
+                      statusLabel: inv.status === 'OVERDUE' ? 'Jatuh Tempo' : inv.status === 'PARTIALLY_PAID' ? 'Dibayar Sebagian' : 'Belum Bayar'
+                    });
+                    const waUrl = buildWaUrl(custPhone, waMessage);
 
                     return (
                       <tr key={inv.id} className="hover:bg-neutral-50 dark:hover:bg-[#242424] transition-colors">

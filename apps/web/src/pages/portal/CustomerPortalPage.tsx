@@ -602,7 +602,7 @@ export const CustomerPortalPage: React.FC = () => {
     return cleaned;
   };
 
-  const ispName = dashboardData?.isp?.name || customerUser?.tenant?.name || 'PT Neko Fiber Solusindo';
+  const ispName = dashboardData?.isp?.name || customerUser?.tenant?.name || 'Penyedia Layanan Internet';
   const ispPhone = dashboardData?.isp?.phone || '';
   const ispEmail = dashboardData?.isp?.email || '';
   const customerName = dashboardData?.fullName || customerUser?.fullName || 'Pelanggan';
@@ -610,14 +610,14 @@ export const CustomerPortalPage: React.FC = () => {
 
   // WhatsApp Customer Care Link
   const waCustomerCareUrl = `https://wa.me/${sanitizeWhatsAppNumber(ispPhone)}?text=${encodeURIComponent(
-    `Halo Customer Care ${ispName}, saya ${customerName} (ID Pelanggan: ${customerId}) ingin bertanya seputar produk dan layanan internet.`
+    `Halo Layanan Pelanggan ${ispName}, saya ${customerName} (ID Pelanggan: ${customerId}) ingin berkonsultasi mengenai layanan internet.`
   )}`;
 
   // Email Customer Care Link
   const mailCustomerCareUrl = `mailto:${ispEmail}?subject=${encodeURIComponent(
-    `Bantuan Layanan ISP - ${customerId} - ${customerName}`
+    `Permintaan Bantuan Layanan - ${customerId} - ${customerName}`
   )}&body=${encodeURIComponent(
-    `Halo Tim Customer Care ${ispName},\n\nNama: ${customerName}\nID Pelanggan: ${customerId}\n\nPertanyaan / Keluhan:\n`
+    `Yth. Tim Layanan Pelanggan ${ispName},\n\nNama: ${customerName}\nID Pelanggan: ${customerId}\n\nPertanyaan / Kendala:\n`
   )}`;
 
   return (
@@ -1388,7 +1388,7 @@ export const CustomerPortalPage: React.FC = () => {
                           {!isCurrent && (
                             <a
                               href={`https://wa.me/${sanitizeWhatsAppNumber(ispPhone)}?text=${encodeURIComponent(
-                                `Halo Customer Care ${ispName}, saya ${customerName} (ID: ${customerId}) tertarik untuk konsultasi / upgrade ke ${pkg.name} (${pkg.speedMbps} Mbps) seharga ${formatRupiah(pkg.monthlyFee)}/bln.`
+                                `Halo Layanan Pelanggan ${ispName}, saya ${customerName} (ID Pelanggan: ${customerId}) ingin mengajukan informasi perubahan/upgrade ke paket ${pkg.name} (${pkg.speedMbps} Mbps) dengan tarif ${formatRupiah(pkg.monthlyFee)}/bulan.`
                               )}`}
                               target="_blank"
                               rel="noopener noreferrer"

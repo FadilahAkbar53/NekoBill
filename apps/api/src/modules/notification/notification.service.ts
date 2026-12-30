@@ -705,7 +705,11 @@ export class NotificationService {
         ]
       },
       include: {
-        allocations: { include: { invoice: { select: { invoiceNumber: true, billingPeriod: true } } } }
+        allocations: {
+          include: {
+            invoice: { select: { invoiceNumber: true, billingPeriod: true, remainingAmount: true, status: true } }
+          }
+        }
       },
       orderBy: { updatedAt: 'desc' },
       take: 15
@@ -713,14 +717,26 @@ export class NotificationService {
 
     for (const p of payments) {
       const invNumber = p.allocations?.[0]?.invoice?.invoiceNumber || '';
+      const totalRem = (p.allocations || []).reduce(
+        (s: number, a: any) => s + Number(a.invoice?.remainingAmount || 0),
+        0
+      );
+      const isPartial = (p.allocations || []).some(
+        (a: any) => a.invoice?.status === InvoiceStatus.PARTIALLY_PAID || Number(a.invoice?.remainingAmount || 0) > 0
+      );
+
       if (p.status === PaymentStatus.CONFIRMED) {
         const id = `CPAY_CONF:${p.id}`;
         items.push({
           id,
           category: 'PAYMENT',
           type: 'PAYMENT_CONFIRMED',
-          title: `Pembayaran Lunas Dikonfirmasi — ${p.receiptNumber}`,
-          message: `Pembayaran sebesar Rp ${Math.round(p.amount).toLocaleString('id-ID')} via ${p.methodName}${invNumber ? ` (${invNumber})` : ''} telah diterima. Layanan internet Anda tetap aktif.`,
+          title: isPartial
+            ? `Pembayaran Sebagian Diterima — ${p.receiptNumber}`
+            : `Pembayaran Lunas Dikonfirmasi — ${p.receiptNumber}`,
+          message: isPartial
+            ? `Pembayaran sebesar Rp ${Math.round(p.amount).toLocaleString('id-ID')} melalui ${p.methodName}${invNumber ? ` (${invNumber})` : ''} telah diterima. Sisa tagihan Anda sebesar Rp ${Math.round(totalRem).toLocaleString('id-ID')}. Mohon selesaikan sebelum jatuh tempo.`
+            : `Pembayaran sebesar Rp ${Math.round(p.amount).toLocaleString('id-ID')} melalui ${p.methodName}${invNumber ? ` (${invNumber})` : ''} telah kami terima dengan status Lunas. Terima kasih, layanan internet Anda aktif.`,
           createdAt: (p.confirmedAt || p.updatedAt).toISOString(),
           isRead: readSet.has(id),
           priority: 'NORMAL',
@@ -733,7 +749,7 @@ export class NotificationService {
           category: 'PAYMENT',
           type: 'PAYMENT_REJECTED',
           title: `Laporan Pembayaran Ditolak — ${p.receiptNumber}`,
-          message: `Alasan: "${p.rejectionReason || 'Bukti transfer tidak sesuai mutasi rekening.'}" Silakan periksa kembali atau kirim ulang bukti pembayaran.`,
+          message: `Alasan: "${p.rejectionReason || 'Bukti transfer tidak sesuai mutasi rekening.'}". Silakan periksa kembali bukti transfer dan lakukan konfirmasi ulang melalui menu Bayar & Konfirmasi Pembayaran.`,
           createdAt: (p.confirmedAt || p.updatedAt).toISOString(),
           isRead: readSet.has(id),
           priority: 'URGENT',
@@ -745,8 +761,8 @@ export class NotificationService {
           id,
           category: 'PAYMENT',
           type: 'PAYMENT_PENDING',
-          title: `Pembayaran Dalam Tinjauan — ${p.receiptNumber}`,
-          message: `Laporan sebesar Rp ${Math.round(p.amount).toLocaleString('id-ID')} sedang menunggu verifikasi kasir ISP.`,
+          title: `Laporan Pembayaran Menunggu Verifikasi — ${p.receiptNumber}`,
+          message: `Laporan pembayaran sebesar Rp ${Math.round(p.amount).toLocaleString('id-ID')} telah kami terima dan sedang menunggu verifikasi kasir.`,
           createdAt: p.createdAt.toISOString(),
           isRead: readSet.has(id),
           priority: 'NORMAL',
@@ -778,7 +794,9 @@ export class NotificationService {
         title: isOverdue
           ? `Tagihan Jatuh Tempo — ${inv.invoiceNumber}`
           : `Tagihan Periode ${inv.billingPeriod} Telah Terbit`,
-        message: `Nominal Rp ${Math.round(inv.remainingAmount).toLocaleString('id-ID')} · Jatuh tempo ${new Date(inv.dueDate).toLocaleDateString('id-ID')}. Segera lakukan pembayaran agar layanan tetap aktif.`,
+        message: isOverdue
+          ? `Nominal Rp ${Math.round(inv.remainingAmount).toLocaleString('id-ID')}, jatuh tempo ${new Date(inv.dueDate).toLocaleDateString('id-ID')}. Mohon segera lakukan pembayaran agar layanan tidak terisolir.`
+          : `No. Invoice ${inv.invoiceNumber}, nominal Rp ${Math.round(inv.remainingAmount).toLocaleString('id-ID')}, jatuh tempo ${new Date(inv.dueDate).toLocaleDateString('id-ID')}. Silakan lakukan pembayaran melalui menu Bayar & Konfirmasi Pembayaran.`,
         createdAt: inv.issueDate.toISOString(),
         isRead: readSet.has(id),
         priority: isOverdue ? 'URGENT' : 'HIGH',
@@ -805,12 +823,14 @@ export class NotificationService {
 
     for (const r of staffReplies) {
       const id = `CTKT_MSG:${r.msg_id}`;
+      const rawMsg = String(r.message || '');
+      const snippet = rawMsg.length > 100 ? `${rawMsg.slice(0, 100)}...` : rawMsg;
       items.push({
         id,
         category: 'TICKET',
         type: 'TICKET_REPLY',
-        title: `Balasan ${r.sender_name} — ${r.ticket_number}`,
-        message: `"${String(r.message || '').slice(0, 100)}" (${r.title})`,
+        title: `Balasan dari ${r.sender_name} — ${r.ticket_number}`,
+        message: `"${snippet}" (${r.title})`,
         createdAt: new Date(r.created_at).toISOString(),
         isRead: readSet.has(id),
         priority: 'HIGH',

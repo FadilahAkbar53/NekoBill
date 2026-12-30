@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { Printer, X, Share2, FileText } from 'lucide-react';
 import { formatRupiah, terbilang } from '../../lib/format';
+import { buildInvoiceReminderMessage, buildWaUrl } from '../../lib/whatsappTemplates';
 
 interface InvoicePrintModalProps {
   invoice: any;
@@ -105,36 +106,21 @@ export const InvoicePrintModal: React.FC<InvoicePrintModalProps> = ({ invoice, o
     : 'text-slate-700 bg-slate-100 border-slate-300';
 
   const handleShareWhatsApp = () => {
-    const phone = customerPhone ? customerPhone.replace(/[^0-9]/g, '') : '';
-    const cleanPhone = phone.startsWith('0') ? '62' + phone.slice(1) : phone;
+    const message = buildInvoiceReminderMessage({
+      ispName: tenant.name,
+      customerName,
+      customerNumber,
+      invoiceNumber: invoice.invoiceNumber,
+      billingPeriod: formatMonthLabelIndo(invoice.billingPeriod),
+      packageName,
+      totalAmount: invoice.totalAmount,
+      remainingAmount: invoice.remainingAmount,
+      dueDateLabel: formatFullDateIndo(invoice.dueDate),
+      statusLabel,
+      paymentMethods
+    });
 
-    const message =
-      `Halo Bapak/Ibu *${customerName}* (${customerNumber}),%0A%0A` +
-      `Berikut rincian tagihan internet Anda dari *${tenant.name || 'Penyedia Layanan Internet'}*:%0A` +
-      `---------------------------------------%0A` +
-      `No. Invoice: ${invoice.invoiceNumber}%0A` +
-      `Periode: ${formatMonthLabelIndo(invoice.billingPeriod)}%0A` +
-      `Paket: ${packageName}%0A` +
-      `Total Tagihan: ${formatRupiah(invoice.totalAmount)}%0A` +
-      `Sisa Pembayaran: ${formatRupiah(invoice.remainingAmount)}%0A` +
-      `Jatuh Tempo: ${formatFullDateIndo(invoice.dueDate)}%0A` +
-      `Status: ${statusLabel}%0A` +
-      `---------------------------------------%0A` +
-      (paymentMethods.length > 0
-        ? `*Rekening Pembayaran:*%0A` +
-          paymentMethods
-            .slice(0, 3)
-            .map((pm: any) => `• ${pm.name}: ${pm.accountNumber || '-'} a/n ${pm.accountHolder || '-'}`)
-            .join('%0A') +
-          `%0A%0A`
-        : '') +
-      `Mohon lakukan pembayaran sebelum jatuh tempo. Terima kasih.`;
-
-    const waUrl = cleanPhone
-      ? `https://wa.me/${cleanPhone}?text=${message}`
-      : `https://wa.me/?text=${message}`;
-
-    window.open(waUrl, '_blank');
+    window.open(buildWaUrl(customerPhone, message), '_blank', 'noopener,noreferrer');
   };
 
   const handlePrint = () => {
