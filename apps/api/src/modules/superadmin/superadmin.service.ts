@@ -1616,7 +1616,7 @@ export class SuperAdminService {
             `INSERT INTO saas_invoices (id, invoice_number, tenant_id, plan_code, plan_name, amount, period, issue_date, due_date, status)
              VALUES ($1, $2, $3, $4, $5, $6, $7, CURRENT_TIMESTAMP, $8, 'UNPAID')
              ON CONFLICT (invoice_number) DO NOTHING;`,
-            `inv-saas-init-${t.id}`,
+            `init-${t.id.slice(0, 31)}`,
             invNum,
             t.id,
             planCode,
